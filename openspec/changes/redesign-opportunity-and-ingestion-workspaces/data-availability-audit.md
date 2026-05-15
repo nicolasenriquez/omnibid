@@ -30,6 +30,15 @@ Legend for `Tipo de disponibilidad`:
 
 Display policy: concept-level absence is rendered as unavailable or omitted; field-level optionality is rendered as `Sin dato` in cards and drawers, and `-` only in compact table cells when the layout requires it.
 
+## Freeze (Phase 0)
+
+Audit matrix frozen for Phase 0 implementation planning.
+
+Constraints:
+- No Phase 1-7 implementation may introduce a mockup field without a row in this matrix.
+- `requires_gold_layer` and `out_of_scope` rows are explicit exclusions for this proposal scope.
+- If a new field appears during implementation, update this matrix first, then continue.
+
 ## Oportunidades - Lista y Tabla
 
 | Vista | Componente UI | Campo mostrado en mockup | ¿Existe actualmente? | Fuente frontend actual | Endpoint actual | DTO / contract actual | Tabla o modelo backend probable | Tipo de disponibilidad | Riesgo | Recomendación |

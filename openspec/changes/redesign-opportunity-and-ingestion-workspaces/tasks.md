@@ -1,64 +1,89 @@
 ## Fase 0 — Discovery y auditoría
 
-- [ ] 0.1 Releer la proposal OpenSpec actual, `PRODUCT.md`, `AGENTS.md`, docs de arquitectura y el README de screenshots como source set canónico.
+- [x] 0.1 Releer la proposal OpenSpec actual, `PRODUCT.md`, `AGENTS.md`, docs de arquitectura y el README de screenshots como source set canónico.
   **Acceptance**: el agente confirma que entiende los límites del producto, la capa Silver/Gold y la regla de oro de clasificación de datos.
-- [ ] 0.2 Completar `data-availability-audit.md` como fuente canónica de verdad para toda implementación.
+  Notes: Se creó `client/screenshots/README.md` como referencia explícita del set visual usado en discovery.
+- [x] 0.2 Completar `data-availability-audit.md` como fuente canónica de verdad para toda implementación.
   **Acceptance**: cada campo visible en los mockups tiene una fila con clasificación (`available_now`, `derivable_client_side`, `derivable_backend`, `requires_endpoint_extension`, `requires_new_table_or_view`, `requires_gold_layer`, `out_of_scope`).
-- [ ] 0.3 Clasificar cada elemento de mockup según la regla de oro y congelar la matriz.
+  Notes: El audit quedó como gate y se añadió sección `Freeze (Phase 0)` para bloquear implementación fuera de matriz.
+- [x] 0.3 Clasificar cada elemento de mockup según la regla de oro y congelar la matriz.
   **Acceptance**: ningún campo sin clasificación entra en fases posteriores.
-- [ ] 0.4 Confirmar qué datos se pueden mostrar sin backend nuevo y qué mockups quedan reducidos por falta de datos.
+  Notes: Se mantiene bloqueo explícito para `requires_gold_layer` y `out_of_scope` en esta proposal.
+- [x] 0.4 Confirmar qué datos se pueden mostrar sin backend nuevo y qué mockups quedan reducidos por falta de datos.
   **Acceptance**: lista explícita de elementos `out_of_scope` o `requires_gold_layer` que no se implementan en esta proposal, incluyendo KPIs no directos o ambiguos (`Nuevas hoy`, `Cargas hoy`, `Cambios hoy`, `Alertas activas`, `Próximos vencimientos`, quick-analysis rail, `Errores activos`), y la política de faltantes queda clara: concepto no modelado = ocultar o marcar no disponible; campo opcional por registro = `Sin dato` o `-` según densidad.
-- [ ] 0.5 Responder las 4 preguntas abiertas del `design.md` (ruta de Ingestion Center, alcance de Priorización, documentos, API diagnostics).
+  Notes: Se confirmó política de faltantes: ausencia conceptual vs opcionalidad por registro.
+- [x] 0.5 Responder las 4 preguntas abiertas del `design.md` (ruta de Ingestion Center, alcance de Priorización, documentos, API diagnostics).
   **Acceptance**: cada pregunta tiene una decisión documentada en `design.md` o `risks.md`.
-- [ ] 0.6 Clasificar los affordances de acción y navegación del mockup (refresh, export, print, drill-down, comparison, proveedores, alertas, programación y reproceso) para cubrir botones además de datos.
+  Notes: `design.md` y `risks.md` ya incluyen `Open Questions (Resolved)` y decisiones cerradas.
+- [x] 0.6 Clasificar los affordances de acción y navegación del mockup (refresh, export, print, drill-down, comparison, proveedores, alertas, programación y reproceso) para cubrir botones además de datos.
   **Acceptance**: cada CTA queda etiquetado y los controles mutables u orquestadores se marcan como fuera de alcance o como trabajo futuro explícito.
-- [ ] 0.7 Congelar la lista de rutas y navegación v1.
+  Notes: La matriz de acciones/navegación y CTAs quedó explícita en `data-availability-audit.md`.
+- [x] 0.7 Congelar la lista de rutas y navegación v1.
   **Acceptance**: solo `Oportunidades` y `Centro de Ingesta` quedan activos; destinos amplios del mockup (`Contratos`, `Proveedores`, `Reportes`, `Alertas`, `Integraciones`, `Configuración`) quedan omitidos o deshabilitados como futuros.
-- [ ] 0.8 Escribir pruebas baseline antes de tocar UI o backend.
+  Notes: Sidebar v1 fijado en `design.md` (`/licitaciones`, `/ingesta`) y destinos amplios como placeholders futuros.
+- [x] 0.8 Escribir pruebas baseline antes de tocar UI o backend.
   **Acceptance**: existen pruebas que capturan el comportamiento actual de `/licitaciones`, view-state, summary metrics API-backed, watchlist local, y flujo manual de CSV upload; si no existe harness suficiente, documentar el baseline mínimo y crearlo antes de implementar fases 1-7.
+  Notes: Baseline agregado en `baseline-testing.md` + tests en `client/src/lib/url-state/workspace.test.ts`, `client/src/features/opportunity-workspace/workspace-view-model.test.ts`, y `client/src/lib/api/manual-uploads.test.ts`.
 
 ## Fase 1 — Design system y layout base
 
-- [ ] 1.1 Consolidar tokens visuales desde `client/src/styles/tokens.css` y los estándares de diseño del repo.
+- [x] 1.1 Consolidar tokens visuales desde `client/src/styles/tokens.css` y los estándares de diseño del repo.
   **Acceptance**: los tokens de color, tipografía, espaciado y motion están documentados y son reutilizables.
-- [ ] 1.2 Crear/ajustar componentes base reutilizables: KPI cards, status badges, filter chips, tabs, side panels, tables, empty states, timeline rows, progress rows.
+  Notes: Se documentó el source canónico y grupos de tokens en `docs/standards/design-tokens.md`.
+- [x] 1.2 Crear/ajustar componentes base reutilizables: KPI cards, status badges, filter chips, tabs, side panels, tables, empty states, timeline rows, progress rows.
   **Acceptance**: cada componente tiene un contrato de props claro, estados `loading`/`empty`/`error`/`unavailable` definidos, y se puede usar tanto en Opportunity Workspace como en Ingestion Center.
-- [ ] 1.3 Definir el vocabulario de estados de disponibilidad: `Sin dato`, `Cobertura parcial`, y estados source-backed.
+  Notes: Se añadieron componentes base y contratos en `client/src/components/ui/` + `client/src/components/ui/README.md`.
+- [x] 1.3 Definir el vocabulario de estados de disponibilidad: `Sin dato`, `Cobertura parcial`, y estados source-backed.
   **Acceptance**: el UI System expone un helper o componente que recibe `availability` y renderiza el estado correcto.
-- [ ] 1.4 Shapear el app shell con sidebar, header y layout para que `/licitaciones` e `Ingestion Center` compartan navegación sin compartir responsabilidades de datos.
+  Notes: `state-contract.ts` fija labels y states source-backed reutilizables.
+- [x] 1.4 Shapear el app shell con sidebar, header y layout para que `/licitaciones` e `Ingestion Center` compartan navegación sin compartir responsabilidades de datos.
   **Acceptance**: el shell renderiza correctamente en desktop-first (1920px → 1280px) y el sidebar tiene las entradas `Oportunidades` e `Ingesta`.
-- [ ] 1.5 Sin cambiar contratos API en esta fase.
+  Notes: Se creó `AppShell` compartido y ruta `/ingesta` inicial usando navegación común.
+- [x] 1.5 Sin cambiar contratos API en esta fase.
   **Acceptance**: los endpoints actuales siguen funcionando sin modificaciones.
-- [ ] 1.6 Tests primero para estados de disponibilidad y shell.
+  Notes: No se cambiaron routers/backend ni contratos API en esta fase.
+- [x] 1.6 Tests primero para estados de disponibilidad y shell.
   **Acceptance**: antes de cambiar componentes compartidos, agregar o actualizar pruebas de `loading`/`empty`/`error`/`unavailable`, labels en español, y navegación activa/inactiva.
+  Notes: Tests añadidos y validados en `app-shell-config.test.ts`, `state-contract.test.ts`, y contratos relacionados del workspace.
 
 ## Fase 2 — Workspace de oportunidades v1 (Lista + Tabla + panel lateral)
 
-- [ ] 2.1 Rediseñar la vista `Lista` usando solo campos que ya existen en los contratos actuales de `/opportunities`.
+- [x] 2.1 Rediseñar la vista `Lista` usando solo campos que ya existen en los contratos actuales de `/opportunities`.
   **Acceptance**: cada row muestra título, código, estado oficial, tipo, comprador, región, fechas, monto estimado, días restantes y categoría — con `Sin dato` donde falte.
-- [ ] 2.2 Añadir `Tabla` como modo de presentación densa sobre los mismos datos, no como dataset separado.
+  Notes: `WorkspaceListView` usa solo campos source-backed del contrato actual y renderiza faltantes con `formatUnavailable`/`Sin dato`.
+- [x] 2.2 Añadir `Tabla` como modo de presentación densa sobre los mismos datos, no como dataset separado.
   **Acceptance**: filtros, ordenamiento y selección se preservan al cambiar entre `Lista` y `Tabla`.
-- [ ] 2.3 Refinar el panel lateral de detalle como paquete de evidencia con estados de disponibilidad explícitos por sección.
+  Notes: `explorer` (Lista) y `radar` (Tabla, contrato URL legacy) comparten un único dataset acumulado con `mergeWorkspaceItems`; cambio de vista no reinicia filtros ni selección.
+- [x] 2.3 Refinar el panel lateral de detalle como paquete de evidencia con estados de disponibilidad explícitos por sección.
   **Acceptance**: el drawer muestra datos oficiales, timeline, líneas, ofertas, OCs y marca `Sin dato` en documentos/bases/anexos.
-- [ ] 2.4 Mantener la ruta `/licitaciones` y los contratos de URL state actuales.
+  Notes: Se añadió sección `Paquete documental` con `Documentos`, `Bases` y `Anexos` como `Sin dato — requiere registro documental futuro`.
+- [x] 2.4 Mantener la ruta `/licitaciones` y los contratos de URL state actuales.
   **Acceptance**: deep links existentes siguen funcionando; `localStorage` watchlist se preserva.
-- [ ] 2.5 Exponer chips de cobertura activa (ej. filtro `source_view=publicadas`) y visibilidad del monto como badge informativo.
+  Notes: Se mantuvieron `tab=explorer|radar`, `/licitaciones`, `patchWorkspaceQuery` y watchlist en `localStorage` (`opportunity-workspace.watchlist.v1`).
+- [x] 2.5 Exponer chips de cobertura activa (ej. filtro `source_view=publicadas`) y visibilidad del monto como badge informativo.
   **Acceptance**: el usuario ve cuándo está filtrando por cobertura y la visibilidad del monto se muestra como campo cualitativo.
-- [ ] 2.6 Tests primero para `Lista`, `Tabla` y drawer.
+  Notes: Chip explícito `Cobertura activa: Publicadas / Activas` en toolbar y badge cualitativo de visibilidad en Lista y Tabla.
+- [x] 2.6 Tests primero para `Lista`, `Tabla` y drawer.
   **Acceptance**: antes de implementar la nueva UI, las pruebas fijan que `Lista` y `Tabla` comparten dataset/filtros, no sintetizan KPIs desde la página, preservan selección/deep links, y muestran documentos/bases/anexos como `Sin dato`.
+  Notes: Se añadieron/actualizaron tests en `workspace-view-model.test.ts`, `workspace-detail-pane.test.ts`, `display-contract.test.ts` y `url-state/workspace.test.ts`; suite verde junto con `pnpm typecheck` y `pnpm lint`.
 
 ## Fase 3 — Priorización y seguimiento v1
 
-- [ ] 3.1 Implementar `Priorización` con buckets determinísticos derivables de campos existentes: "Revisar hoy" (cierre ≤2 días), "Cierra esta semana" (cierre ≤7 días), "Abierta con plazo", "En radar".
+- [x] 3.1 Implementar `Priorización` con buckets determinísticos derivables de campos existentes: "Revisar hoy" (cierre ≤2 días), "Cierra esta semana" (cierre ≤7 días), "Abierta con plazo", "En radar".
   **Acceptance**: cada bucket tiene una regla explícita documentada; no hay scores numéricos, editor de criterios ponderados ni predicciones.
-- [ ] 3.2 No incluir `Decision Brief` ni `Por qué revisar` como texto generado en v1. Dejar como placeholder `Sin dato` hasta que exista un contrato de síntesis determinística.
+  Notes: `buildPrioritizationBuckets` aplica reglas explícitas por `daysRemaining` + watchlist local y orden determinístico sin score.
+- [x] 3.2 No incluir `Decision Brief` ni `Por qué revisar` como texto generado en v1. Dejar como placeholder `Sin dato` hasta que exista un contrato de síntesis determinística.
   **Acceptance**: las secciones de brief y review están marcadas como futuras, sin texto inventado, y el rail de criterios ponderados permanece fuera de v1.
-- [ ] 3.3 Mantener `Seguimiento` como watchlist local (`localStorage`) con copia explícita de que es local-session.
+  Notes: La vista de Priorización muestra `Decision Brief: Sin dato` y `Por qué revisar: Sin dato`.
+- [x] 3.3 Mantener `Seguimiento` como watchlist local (`localStorage`) con copia explícita de que es local-session.
   **Acceptance**: el usuario ve "Seguimiento local — no persistido entre dispositivos" o equivalente.
-- [ ] 3.4 Añadir chips de alerta solo para señales determinísticas: cierre inminente, reclamos activos, banderas oficiales (`multiple_stages_flag`, `hidden_budget_flag`).
+  Notes: Se mantuvo `opportunity-workspace.watchlist.v1` y se añadió copy explícita: `Seguimiento local - no persistido entre dispositivos.`
+- [x] 3.4 Añadir chips de alerta solo para señales determinísticas: cierre inminente, reclamos activos, banderas oficiales (`multiple_stages_flag`, `hidden_budget_flag`).
   **Acceptance**: cada alerta tiene source field y regla documentada; no hay "sistema de alertas" genérico.
-- [ ] 3.5 Tests primero para Priorización y Seguimiento.
+  Notes: `buildDeterministicAlertChips` emite solo `closing_soon`, `complaints_active`, `multiple_stages_flag`, `hidden_budget_flag`.
+- [x] 3.5 Tests primero para Priorización y Seguimiento.
   **Acceptance**: las pruebas fallan si aparece `Puntaje`, editor de criterios, score ordering, alert delivery, trend sparklines, drag/drop, asignación, etiquetas, o seguimiento persistido entre dispositivos.
+  Notes: Se extendieron tests contractuales en `workspace-view-model.test.ts` para buckets/alerts/copy local y todo el set pasó junto con `typecheck` y `lint`.
 
 ## Fase 4 — Detalle completo
 

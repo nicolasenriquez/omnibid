@@ -28,7 +28,7 @@ export function Tabs<T extends string>({ label, value, options, onChange }: Tabs
             type="button"
             aria-current={selected ? "page" : undefined}
             aria-selected={selected}
-            className={cn("ui-tab")}
+            className={cn("ui-tab", selected && "ui-tab--active")}
             onClick={() => onChange(option.id)}
           >
             <span>{option.label}</span>

@@ -4,6 +4,7 @@ import {
   AVAILABILITY_CAUSE_LABELS,
   getOpportunityFieldScope,
   WORKSPACE_MODE_LABELS,
+  WORKSPACE_TAB_LABELS,
 } from "@/src/features/opportunity-workspace/display-contract";
 
 describe("opportunity display contract", () => {
@@ -23,5 +24,10 @@ describe("opportunity display contract", () => {
   it("exposes workspace mode labels", () => {
     expect(WORKSPACE_MODE_LABELS.abiertas).toBe("Abiertas");
     expect(WORKSPACE_MODE_LABELS.historicas).toBe("Históricas");
+  });
+
+  it("keeps tab labels in Lista + Tabla wording", () => {
+    expect(WORKSPACE_TAB_LABELS.explorer).toBe("Lista");
+    expect(WORKSPACE_TAB_LABELS.radar).toBe("Tabla");
   });
 });

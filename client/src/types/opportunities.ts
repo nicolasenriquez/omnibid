@@ -90,6 +90,8 @@ export type OpportunityListItem = {
   bidCount: number;
   supplierCount: number;
   purchaseOrderCount: number;
+  multipleStagesFlag?: boolean | null;
+  hiddenBudgetFlag?: boolean | null;
 };
 
 export type OpportunityKanbanColumn = {

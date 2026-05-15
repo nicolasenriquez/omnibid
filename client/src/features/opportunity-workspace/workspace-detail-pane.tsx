@@ -43,6 +43,13 @@ type CopyFeedback = {
 
 const CHILECOMPRA_NOTICE_URL =
   "https://www.mercadopublico.cl/Procurement/Modules/RFB/DetailsAcquisition.aspx";
+export const DETAIL_UNAVAILABLE_EVIDENCE_MESSAGE =
+  "Sin dato — requiere registro documental futuro";
+export const DETAIL_UNAVAILABLE_EVIDENCE = [
+  { key: "documents", label: "Documentos", value: DETAIL_UNAVAILABLE_EVIDENCE_MESSAGE },
+  { key: "bases", label: "Bases", value: DETAIL_UNAVAILABLE_EVIDENCE_MESSAGE },
+  { key: "anexos", label: "Anexos", value: DETAIL_UNAVAILABLE_EVIDENCE_MESSAGE },
+] as const;
 
 function buildChileCompraNoticeUrl(externalNoticeCode: string | null): string | null {
   if (!externalNoticeCode) {
@@ -198,7 +205,7 @@ export function WorkspaceDetailPane({
       <header className="workspace-detail__header">
         <div>
           <strong>Detalle de licitación</strong>
-          <span>{tab === "radar" ? "Origen: Radar" : "Origen: Lista"}</span>
+          <span>{tab === "radar" ? "Origen: Tabla" : "Origen: Lista"}</span>
         </div>
         <IconButton
           icon={<X size={15} aria-hidden="true" />}
@@ -360,6 +367,12 @@ export function WorkspaceDetailPane({
                 detailState.data.relationshipSummary,
               )}`}
             </span>
+          </DetailSection>
+
+          <DetailSection title="Paquete documental">
+            {DETAIL_UNAVAILABLE_EVIDENCE.map((entry) => (
+              <span key={entry.key}>{`${entry.label}: ${entry.value}`}</span>
+            ))}
           </DetailSection>
 
           <DetailSection title={mode === "abiertas" ? "Ofertas (ciclo)" : "Ofertas"}>

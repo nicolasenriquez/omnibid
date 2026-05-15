@@ -27,6 +27,23 @@ The procurement workspace may define business-language aliases on top of the cor
 - Upload and console states should map to shared status, surface, and motion tokens.
 - Route states should use shared shell tokens rather than inline colors.
 
+## Canonical Token Source
+
+Client token source of truth:
+- `client/src/styles/tokens.css`
+
+Current reusable groups consolidated for Phase 1:
+- Spacing: `--space-*`
+- Typography: `--font-family-*`, `--font-size-*`, `--line-height-*`, `--font-weight-*`
+- Motion: `--motion-*`
+- Semantic colors: `--color-*` aliases mapped to base `--background-*`, `--text-*`, `--status-*`, `--surface-*`
+- Radius/elevation: `--radius-*`, `--shadow-*`
+
+Availability-oriented token usage:
+- Unavailable surfaces: `--color-unavailable-bg`, `--color-unavailable-text`
+- Selection/read-only affordance: `--color-selection-*`, `--color-focus-ring`
+- Status channels for source-backed cues: `--color-status-open|closing-soon|closed|awarded|risk`
+
 ## Tailwind Bridge
 
 If Tailwind utilities are used, map them to the same token names in `client/tailwind.config.ts`.

@@ -46,6 +46,14 @@ export const TAB_OPTIONS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: "radar", label: WORKSPACE_TAB_LABELS.radar },
 ];
 
+export type WorkspaceReviewView = "lista" | "tabla" | "priorizacion" | "seguimiento";
+export const REVIEW_VIEW_OPTIONS: Array<{ id: WorkspaceReviewView; label: string }> = [
+  { id: "lista", label: "Lista" },
+  { id: "tabla", label: "Tabla" },
+  { id: "priorizacion", label: "Priorización" },
+  { id: "seguimiento", label: "Seguimiento" },
+];
+
 export const MODE_OPTIONS: Array<{ id: WorkspaceDataMode; label: string }> = [
   { id: "abiertas", label: WORKSPACE_MODE_LABELS.abiertas },
   { id: "historicas", label: WORKSPACE_MODE_LABELS.historicas },
@@ -85,6 +93,8 @@ export const HEADER_METRIC_FALLBACKS: OpportunitySummaryMetric[] = [
 ];
 
 export const WATCHLIST_STORAGE_KEY = "opportunity-workspace.watchlist.v1";
+export const COVERAGE_ACTIVE_CHIP_LABEL = "Cobertura activa: Publicadas / Activas";
+export const FOLLOW_UP_LOCAL_COPY = "Seguimiento local - no persistido entre dispositivos.";
 const TODAY_FORMATTER = new Intl.DateTimeFormat("es-CL", {
   day: "2-digit",
   month: "2-digit",
@@ -149,6 +159,36 @@ export type WorkspaceFilterChip = {
   key: string;
   label: string;
   patch: Partial<OpportunityWorkspaceQueryState>;
+};
+
+export type DeterministicAlertChip = {
+  key:
+    | "closing_soon"
+    | "complaints_active"
+    | "multiple_stages_flag"
+    | "hidden_budget_flag";
+  label: string;
+};
+
+export type PrioritizationBucketEntry = {
+  item: OpportunityListItem;
+  alerts: DeterministicAlertChip[];
+  isPartial: boolean;
+};
+
+export type PrioritizationBucket = {
+  id: "review_today" | "close_this_week" | "open_with_deadline" | "in_follow_up";
+  label: string;
+  rule: string;
+  items: PrioritizationBucketEntry[];
+  partialCount: number;
+};
+
+export type PrioritizationBuckets = {
+  reviewToday: PrioritizationBucket;
+  closeThisWeek: PrioritizationBucket;
+  openWithDeadline: PrioritizationBucket;
+  inFollowUp: PrioritizationBucket;
 };
 
 export function shouldResetWorkspaceSearchOnChipPatch(
@@ -322,6 +362,142 @@ export function uniqueByNoticeId(items: OpportunityListItem[]): OpportunityListI
   return Array.from(byNoticeId.values());
 }
 
+export function mergeWorkspaceItems({
+  currentItems,
+  incomingItems,
+  page,
+  scopeChanged,
+}: {
+  currentItems: OpportunityListItem[];
+  incomingItems: OpportunityListItem[];
+  page: number;
+  scopeChanged: boolean;
+}): OpportunityListItem[] {
+  const normalizedIncoming = uniqueByNoticeId(incomingItems);
+  if (page <= 1 || scopeChanged) {
+    return normalizedIncoming;
+  }
+  return uniqueByNoticeId([...currentItems, ...normalizedIncoming]);
+}
+
+export function buildDeterministicAlertChips(item: OpportunityListItem): DeterministicAlertChip[] {
+  const chips: DeterministicAlertChip[] = [];
+  if (item.daysRemaining !== null && item.daysRemaining <= 2) {
+    chips.push({ key: "closing_soon", label: "Cierre inminente" });
+  }
+  if ((item.complaintCount ?? 0) > 0) {
+    chips.push({ key: "complaints_active", label: "Reclamos activos" });
+  }
+  if (item.multipleStagesFlag === true) {
+    chips.push({ key: "multiple_stages_flag", label: "Banderas oficiales: múltiples etapas" });
+  }
+  if (item.hiddenBudgetFlag === true) {
+    chips.push({ key: "hidden_budget_flag", label: "Banderas oficiales: presupuesto reservado" });
+  }
+  return chips;
+}
+
+function priorityBucketId(item: OpportunityListItem, watchlistSet: Set<string>): PrioritizationBucket["id"] {
+  if (watchlistSet.has(item.noticeId)) {
+    return "in_follow_up";
+  }
+  if (item.daysRemaining !== null && item.daysRemaining <= 2) {
+    return "review_today";
+  }
+  if (item.daysRemaining !== null && item.daysRemaining <= 7) {
+    return "close_this_week";
+  }
+  return "open_with_deadline";
+}
+
+function basePrioritizationBuckets(): PrioritizationBuckets {
+  return {
+    reviewToday: {
+      id: "review_today",
+      label: "Revisar hoy",
+      rule: "Cierre en 2 días o menos",
+      items: [],
+      partialCount: 0,
+    },
+    closeThisWeek: {
+      id: "close_this_week",
+      label: "Cierra esta semana",
+      rule: "Cierre en 7 días o menos",
+      items: [],
+      partialCount: 0,
+    },
+    openWithDeadline: {
+      id: "open_with_deadline",
+      label: "Abierta con plazo",
+      rule: "Abierta y con cierre mayor a 7 días, o sin señal completa",
+      items: [],
+      partialCount: 0,
+    },
+    inFollowUp: {
+      id: "in_follow_up",
+      label: "En radar",
+      rule: "Marcada en seguimiento local",
+      items: [],
+      partialCount: 0,
+    },
+  };
+}
+
+function bucketSort(left: PrioritizationBucketEntry, right: PrioritizationBucketEntry): number {
+  const leftDays = left.item.daysRemaining ?? Number.POSITIVE_INFINITY;
+  const rightDays = right.item.daysRemaining ?? Number.POSITIVE_INFINITY;
+  if (leftDays !== rightDays) {
+    return leftDays - rightDays;
+  }
+  const leftAmount = left.item.estimatedAmount ?? -1;
+  const rightAmount = right.item.estimatedAmount ?? -1;
+  if (leftAmount !== rightAmount) {
+    return rightAmount - leftAmount;
+  }
+  return left.item.title.localeCompare(right.item.title);
+}
+
+export function buildPrioritizationBuckets(
+  items: OpportunityListItem[],
+  watchlistNoticeIds: string[],
+): PrioritizationBuckets {
+  const buckets = basePrioritizationBuckets();
+  const watchlistSet = new Set(watchlistNoticeIds);
+
+  for (const item of items) {
+    const isPartial =
+      item.daysRemaining === null ||
+      item.estimatedAmount === null ||
+      !item.officialStatus;
+    const entry: PrioritizationBucketEntry = {
+      item,
+      alerts: buildDeterministicAlertChips(item),
+      isPartial,
+    };
+    const bucketId = priorityBucketId(item, watchlistSet);
+    const bucket =
+      bucketId === "review_today"
+        ? buckets.reviewToday
+        : bucketId === "close_this_week"
+          ? buckets.closeThisWeek
+          : bucketId === "in_follow_up"
+            ? buckets.inFollowUp
+            : buckets.openWithDeadline;
+
+    bucket.items.push(entry);
+    if (isPartial) {
+      bucket.partialCount += 1;
+    }
+  }
+
+  buckets.reviewToday.items.sort(bucketSort);
+  buckets.closeThisWeek.items.sort(bucketSort);
+  buckets.openWithDeadline.items.sort(bucketSort);
+  buckets.inFollowUp.items.sort(bucketSort);
+
+  return buckets;
+}
+
 export function formatMetricValue(metric: OpportunitySummaryMetric): string {
   if (metric.key.includes("amount")) {
     return formatMoney(metric.value, "CLP");
@@ -384,7 +560,7 @@ export function getActiveFilterChips(state: OpportunityWorkspaceQueryState): Wor
   }
   if (state.sourceView) {
     chips.push(
-      createFilterChip("sourceView", "Cobertura: Publicadas / Activas", {
+      createFilterChip("sourceView", COVERAGE_ACTIVE_CHIP_LABEL, {
         sourceView: "",
       }),
     );

@@ -27,7 +27,8 @@ dist/
 /data/extracted/*
 /data/curated/*
 /screenshots/
-/client/screenshots/
+/client/screenshots/*
+!/client/screenshots/README.md
 
 # Alembic local
 alembic/versions/__pycache__/

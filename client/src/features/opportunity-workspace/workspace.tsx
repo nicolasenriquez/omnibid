@@ -32,14 +32,14 @@ import {
 } from "@/src/lib/api/opportunities";
 import {
   formatCount,
-  formatStage,
 } from "@/src/lib/formatters/opportunities";
 import { ThemeToggle } from "@/src/components/theme-toggle";
 import { WorkspaceDetailPane } from "@/src/features/opportunity-workspace/workspace-detail-pane";
 import { WORKSPACE_MODE_LABELS } from "@/src/features/opportunity-workspace/display-contract";
 import {
   WorkspaceExplorerTable,
-  WorkspaceRadarBoard,
+  WorkspaceListView,
+  WorkspacePrioritizationBoard,
 } from "@/src/features/opportunity-workspace/workspace-list-views";
 import { useOpportunityWorkspaceQueryState } from "@/src/features/opportunity-workspace/query-state";
 import {
@@ -49,12 +49,16 @@ import {
   useUploadWorkflowState,
 } from "@/src/features/opportunity-workspace/upload-workflow-state";
 import {
+  buildPrioritizationBuckets,
   buildOpportunityWorkspaceCsv,
+  COVERAGE_ACTIVE_CHIP_LABEL,
+  FOLLOW_UP_LOCAL_COPY,
   formatCompactMetricValue,
   formatDatasetTypeLabel,
   formatFileSize,
   formatMetricValue,
   formatToday,
+  mergeWorkspaceItems,
   getActiveFilterChips,
   getSortLabel,
   HEADER_METRIC_FALLBACKS,
@@ -65,9 +69,9 @@ import {
   OFFICIAL_STATUS_FILTER_OPTIONS,
   parseAmountInput,
   PRIMARY_METRIC_KEYS,
+  REVIEW_VIEW_OPTIONS,
   REGION_FILTER_OPTIONS,
-  STAGE_COLUMNS,
-  TAB_OPTIONS,
+  type WorkspaceReviewView,
   toManualUploadError,
   toReadableError,
   shouldResetWorkspaceSearchOnChipPatch,
@@ -202,6 +206,9 @@ export function OpportunityWorkspace() {
     }
   });
   const [watchlistOnly, setWatchlistOnly] = useState(false);
+  const [activeReviewView, setActiveReviewView] = useState<WorkspaceReviewView>(() =>
+    queryState.tab === "radar" ? "tabla" : "lista",
+  );
   const [selectedExplorerNoticeIds, setSelectedExplorerNoticeIds] = useState<string[]>([]);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [isUploadSheetOpen, setIsUploadSheetOpen] = useState(false);
@@ -598,32 +605,30 @@ export function OpportunityWorkspace() {
   }, [watchlistNoticeIds]);
 
   useEffect(() => {
-    if (queryState.tab !== "explorer") {
-      return;
-    }
     if (listState.status !== "success") {
       return;
     }
 
-    const shouldReset =
-      queryState.page <= 1 || explorerScopeKeyRef.current !== explorerScopeKeyWithSearch;
+    const scopeChanged = explorerScopeKeyRef.current !== explorerScopeKeyWithSearch;
     const incoming = uniqueByNoticeId(listState.data.items);
 
     setExplorerInfiniteItems((current) =>
-      shouldReset ? incoming : uniqueByNoticeId([...current, ...incoming]),
+      mergeWorkspaceItems({
+        currentItems: current,
+        incomingItems: incoming,
+        page: queryState.page,
+        scopeChanged,
+      }),
     );
     explorerScopeKeyRef.current = explorerScopeKeyWithSearch;
-  }, [explorerScopeKeyWithSearch, listState, queryState.page, queryState.tab]);
+  }, [explorerScopeKeyWithSearch, listState, queryState.page]);
 
   const baseListItems = useMemo(() => {
     if (listState.status !== "success") {
       return [];
     }
-    if (queryState.tab === "explorer") {
-      return uniqueByNoticeId(explorerInfiniteItems);
-    }
-    return uniqueByNoticeId(listState.data.items);
-  }, [explorerInfiniteItems, listState, queryState.tab]);
+    return uniqueByNoticeId(explorerInfiniteItems);
+  }, [explorerInfiniteItems, listState.status]);
 
   const listItems = useMemo(() => {
     if (!watchlistOnly) {
@@ -632,6 +637,19 @@ export function OpportunityWorkspace() {
     const watchlistSet = new Set(watchlistNoticeIds);
     return baseListItems.filter((item) => watchlistSet.has(item.noticeId));
   }, [baseListItems, watchlistNoticeIds, watchlistOnly]);
+  const followUpItems = useMemo(() => {
+    const watchlistSet = new Set(watchlistNoticeIds);
+    return baseListItems.filter((item) => watchlistSet.has(item.noticeId));
+  }, [baseListItems, watchlistNoticeIds]);
+  const prioritizationBuckets = useMemo(() => {
+    const buckets = buildPrioritizationBuckets(listItems, watchlistNoticeIds);
+    return [
+      buckets.reviewToday,
+      buckets.closeThisWeek,
+      buckets.openWithDeadline,
+      buckets.inFollowUp,
+    ];
+  }, [listItems, watchlistNoticeIds]);
 
   const metrics = useMemo(
     () => (summaryState.status === "success" ? summaryState.data.metrics : []),
@@ -652,14 +670,6 @@ export function OpportunityWorkspace() {
     const byKey = new Map(metrics.map((metric) => [metric.key, metric]));
     return HEADER_METRIC_FALLBACKS.map((fallback) => byKey.get(fallback.key) ?? fallback);
   }, [metrics]);
-
-  const radarColumns = useMemo(() => {
-    return STAGE_COLUMNS.map((stage) => ({
-      stage,
-      label: formatStage(stage),
-      items: listItems.filter((item) => item.derivedStage === stage),
-    }));
-  }, [listItems]);
 
   const noResults =
     listState.status === "success" &&
@@ -713,6 +723,14 @@ export function OpportunityWorkspace() {
         : `${formatCount(listState.data.total)} licitaciones`
       : "Resultados pendientes";
   const modeLabel = WORKSPACE_MODE_LABELS[queryState.mode];
+  const activeViewLabel =
+    activeReviewView === "lista"
+      ? "Lista"
+      : activeReviewView === "tabla"
+        ? "Tabla"
+        : activeReviewView === "priorizacion"
+          ? "Priorización"
+          : "Seguimiento";
   const modeCoverageLabel = "Mismo universo de oportunidades, distinta vista.";
 
   useEffect(() => {
@@ -752,8 +770,15 @@ export function OpportunityWorkspace() {
     return () => observer.disconnect();
   }, [canAutoLoadMore, queryState.page, queryState.tab, refreshList]);
 
-  const handleTabChange = (tab: WorkspaceTab) => {
-    refreshList({ tab, page: 1 });
+  const handleReviewViewChange = (view: WorkspaceReviewView) => {
+    setActiveReviewView(view);
+    if (view === "lista") {
+      replaceQuery({ tab: "explorer" });
+      return;
+    }
+    if (view === "tabla") {
+      replaceQuery({ tab: "radar" });
+    }
   };
 
   const handleModeChange = (mode: WorkspaceDataMode) => {
@@ -1145,17 +1170,17 @@ export function OpportunityWorkspace() {
               <div className="workspace-header__eyebrow-row">
                 <div className="workspace-header__eyebrow-copy">
                   <span className="workspace-kicker">Control operativo</span>
-                  <Badge>Lista y Radar en solo lectura</Badge>
+                  <Badge>Lista y Tabla en solo lectura</Badge>
                 </div>
               </div>
               <h1 className="workspace-title">Espacio de oportunidades</h1>
               <p className="workspace-subtitle">
-                Filtra, revisa y comparte la vista sin salir de aquí. El radar funciona como una
-                lista local de seguimiento y el Centro de Ingesta sigue separado.
+                Filtra, revisa y comparte la vista sin salir de aquí. Usa Lista para escaneo y
+                Tabla para densidad, siempre sobre el mismo conjunto cargado.
               </p>
               <div className="workspace-header__meta" aria-label="Estado del espacio">
                 <Badge>{`Modo ${modeLabel}`}</Badge>
-                <Badge>{queryState.tab === "radar" ? "Radar activo" : "Lista activa"}</Badge>
+                <Badge>{`${activeViewLabel} activa`}</Badge>
                 <span>{hasActiveFilters ? "Filtros aplicados" : "Vista base"}</span>
                 <span>{apiStatusLabel}</span>
                 <span>{todayLabel}</span>
@@ -1175,7 +1200,7 @@ export function OpportunityWorkspace() {
                 </div>
                 <div className="workspace-mode__hero" aria-label="Resumen operativo">
                   <div>
-                    <small>{queryState.tab === "radar" ? "Radar activo" : "Lista activa"}</small>
+                    <small>{`${activeViewLabel} activa`}</small>
                     <strong>{resultStatusLabel}</strong>
                     <span>{modeCoverageLabel}</span>
                   </div>
@@ -1219,14 +1244,15 @@ export function OpportunityWorkspace() {
             <div className="workspace-toolbar__main">
               <Tabs
                 label="Vista"
-                value={queryState.tab}
-                options={TAB_OPTIONS}
-                onChange={handleTabChange}
+                value={activeReviewView}
+                options={REVIEW_VIEW_OPTIONS}
+                onChange={handleReviewViewChange}
               />
               <div className="workspace-toolbar__summary">
-                <strong>{`${modeLabel} · ${queryState.tab === "explorer" ? "Lista" : "Radar"}`}</strong>
+                <strong>{`${modeLabel} · ${activeViewLabel}`}</strong>
                 <span>{resultStatusLabel}</span>
                 <Chip>{getSortLabel(queryState.sortBy, queryState.sortOrder)}</Chip>
+                {queryState.sourceView ? <Chip>{COVERAGE_ACTIVE_CHIP_LABEL}</Chip> : null}
                 <Chip>{`Radar ${formatCount(watchlistNoticeIds.length)}`}</Chip>
                 <Button
                   variant={watchlistOnly ? "primary" : "ghost"}
@@ -1258,7 +1284,7 @@ export function OpportunityWorkspace() {
               </div>
               <div className="workspace-pagination" aria-label="Estado de paginación">
                 <Badge>{`Página ${queryState.page}`}</Badge>
-                {queryState.tab === "explorer" ? (
+                {activeReviewView === "lista" ? (
                   <span className="workspace-pagination__hint">
                     Scroll continuo: carga automática al final.
                   </span>
@@ -1784,16 +1810,20 @@ export function OpportunityWorkspace() {
             />
           ) : null}
 
-          {listState.status === "success" && queryState.tab === "radar" && listItems.length > 0 ? (
-            <WorkspaceRadarBoard
-              radarColumns={radarColumns}
+          {listState.status === "success" &&
+          activeReviewView === "lista" &&
+          listItems.length > 0 ? (
+            <WorkspaceListView
+              listItems={listItems}
               selectedNoticeId={queryState.selectedNoticeId}
-              onOpenDetail={(noticeId) => openDetail("radar", noticeId)}
+              watchlistNoticeIds={watchlistNoticeIds}
+              onOpenDetail={(noticeId) => openDetail("explorer", noticeId)}
+              onToggleWatchlistNotice={toggleWatchlistNotice}
             />
           ) : null}
 
           {listState.status === "success" &&
-          queryState.tab === "explorer" &&
+          activeReviewView === "tabla" &&
           listItems.length > 0 ? (
             <WorkspaceExplorerTable
               listItems={listItems}
@@ -1804,7 +1834,7 @@ export function OpportunityWorkspace() {
               sortBy={queryState.sortBy}
               sortOrder={queryState.sortOrder}
               onSort={handleSort}
-              onOpenDetail={(noticeId) => openDetail("explorer", noticeId)}
+              onOpenDetail={(noticeId) => openDetail("radar", noticeId)}
               onToggleExpanded={handleToggleExpanded}
               onToggleWatchlistNotice={toggleWatchlistNotice}
               onToggleSelectedNotice={handleToggleSelectedNotice}
@@ -1818,6 +1848,37 @@ export function OpportunityWorkspace() {
               onRetryLoadMore={handleRetryLoadMore}
               canAutoLoadMore={canAutoLoadMore}
             />
+          ) : null}
+
+          {listState.status === "success" && activeReviewView === "priorizacion" ? (
+            <WorkspacePrioritizationBoard
+              buckets={prioritizationBuckets}
+              onOpenDetail={openDetail}
+              detailTab={queryState.tab}
+            />
+          ) : null}
+
+          {listState.status === "success" && activeReviewView === "seguimiento" ? (
+            <Panel className="follow-up-panel" aria-label="Seguimiento local">
+              <header className="follow-up-panel__header">
+                <strong>Seguimiento local</strong>
+                <span>{FOLLOW_UP_LOCAL_COPY}</span>
+              </header>
+              {followUpItems.length === 0 ? (
+                <NoDataState
+                  title="Sin licitaciones en seguimiento"
+                  description="Marca una licitación con la estrella para verla aquí."
+                />
+              ) : (
+                <WorkspaceListView
+                  listItems={followUpItems}
+                  selectedNoticeId={queryState.selectedNoticeId}
+                  watchlistNoticeIds={watchlistNoticeIds}
+                  onOpenDetail={(noticeId) => openDetail(queryState.tab, noticeId)}
+                  onToggleWatchlistNotice={toggleWatchlistNotice}
+                />
+              )}
+            </Panel>
           ) : null}
         </section>
 

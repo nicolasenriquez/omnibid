@@ -21,7 +21,9 @@ import type {
   OpportunitySortDirection,
   OpportunitySortField,
   OpportunityStage,
+  WorkspaceTab,
 } from "@/src/types/opportunities";
+import type { PrioritizationBucket } from "@/src/features/opportunity-workspace/workspace-view-model";
 import {
   Button,
   Chip,
@@ -51,9 +53,9 @@ function opportunityCardClassName(
   item: OpportunityListItem,
   selectedNoticeId: string | null,
 ): string {
-  const classes = ["opportunity-card", `opportunity-card--${item.derivedStage}`];
+  const classes = ["opportunity-card-list", `opportunity-card-list--${item.derivedStage}`];
   if (item.noticeId === selectedNoticeId) {
-    classes.push("opportunity-card--selected");
+    classes.push("opportunity-card-list--selected");
   }
   return classes.join(" ");
 }
@@ -98,63 +100,77 @@ function NoDataState({
   );
 }
 
-export function WorkspaceRadarBoard({
-  radarColumns,
+export function WorkspaceListView({
+  listItems,
   selectedNoticeId,
+  watchlistNoticeIds,
   onOpenDetail,
+  onToggleWatchlistNotice,
 }: {
-  radarColumns: Array<{
-    stage: OpportunityStage;
-    label: string;
-    items: OpportunityListItem[];
-  }>;
+  listItems: OpportunityListItem[];
   selectedNoticeId: string | null;
+  watchlistNoticeIds: string[];
   onOpenDetail: (noticeId: string) => void;
+  onToggleWatchlistNotice: (noticeId: string) => void;
 }) {
+  const watchlistNoticeIdSet = useMemo(() => new Set(watchlistNoticeIds), [watchlistNoticeIds]);
+
   return (
-    <section className="radar-board" aria-label="Radar de oportunidades">
-      {radarColumns.map((column) => (
-        <article key={column.stage} className="radar-column">
-          <header className="radar-column__header">
-            <div>
-              <strong>{column.label}</strong>
-              <span>Etapa derivada</span>
-            </div>
-            <Chip>{formatCount(column.items.length)}</Chip>
-          </header>
-          <div className="radar-column__list">
-            {column.items.length === 0 ? (
-              <NoDataState title="Sin tarjetas" description="No hay oportunidades para esta etapa." />
-            ) : null}
-            {column.items.map((item) => (
+    <section className="workspace-list-view" aria-label="Lista de licitaciones">
+      {listItems.map((item) => {
+        const isWatchlisted = watchlistNoticeIdSet.has(item.noticeId);
+        return (
+          <article key={item.noticeId} className={opportunityCardClassName(item, selectedNoticeId)}>
+            <header className="opportunity-card-list__header">
               <button
-                key={item.noticeId}
                 type="button"
-                className={opportunityCardClassName(item, selectedNoticeId)}
+                className="opportunity-card-list__title-button"
                 onClick={() => onOpenDetail(item.noticeId)}
               >
-                <h3 className="opportunity-card__title">
-                  <span>{formatUnavailable(item.externalNoticeCode)}</span>
-                  {item.title}
-                </h3>
-                <div className="opportunity-card__meta">
-                  <span className={stageClassName(item.derivedStage)}>
-                    {formatStage(item.derivedStage)}
-                  </span>
-                  <span>{formatUnavailable(item.buyerName)}</span>
-                  <span>{formatDate(item.closeDate)}</span>
-                  <span>{formatMoney(item.estimatedAmount, item.currencyCode)}</span>
-                </div>
-                <div className="opportunity-card__evidence">
-                  <span>{`${formatCount(item.lineCount)} líneas`}</span>
-                  <span>{`${formatCount(item.bidCount)} ofertas`}</span>
-                  <span>{`${formatCount(item.purchaseOrderCount)} OC`}</span>
-                </div>
+                <span className="opportunity-card-list__code">
+                  {formatUnavailable(item.externalNoticeCode)}
+                </span>
+                <strong>{item.title}</strong>
               </button>
-            ))}
-          </div>
-        </article>
-      ))}
+              <IconButton
+                icon={<Star size={14} aria-hidden="true" fill={isWatchlisted ? "currentColor" : "none"} />}
+                className={
+                  isWatchlisted
+                    ? "table-watchlist-button table-watchlist-button--active"
+                    : "table-watchlist-button"
+                }
+                label={
+                  isWatchlisted ? "Quitar licitación del radar" : "Agregar licitación al radar"
+                }
+                onClick={() => onToggleWatchlistNotice(item.noticeId)}
+              />
+            </header>
+            <div className="opportunity-card-list__badges">
+              <span className={stageClassName(item.derivedStage)}>{formatStage(item.derivedStage)}</span>
+              <span className="status-chip status-chip--neutral">
+                {`Visibilidad monto: ${formatUnavailable(item.visibilidadMonto)}`}
+              </span>
+            </div>
+            <dl className="opportunity-card-list__facts">
+              <div><dt>Estado oficial</dt><dd>{formatUnavailable(item.officialStatus)}</dd></div>
+              <div><dt>Tipo</dt><dd>{formatUnavailable(item.tipo)}</dd></div>
+              <div><dt>Comprador</dt><dd>{formatUnavailable(item.buyerName)}</dd></div>
+              <div><dt>Región</dt><dd>{formatUnavailable(item.buyerRegion)}</dd></div>
+              <div><dt>Publicación</dt><dd>{formatDate(item.publicationDate)}</dd></div>
+              <div><dt>Cierre</dt><dd>{formatDate(item.closeDate)}</dd></div>
+              <div><dt>Monto estimado</dt><dd>{formatMoney(item.estimatedAmount, item.currencyCode)}</dd></div>
+              <div>
+                <dt>Días restantes</dt>
+                <dd>{item.daysRemaining === null ? "Sin dato" : formatCount(item.daysRemaining)}</dd>
+              </div>
+              <div><dt>Categoría</dt><dd>{formatUnavailable(item.primaryCategory)}</dd></div>
+            </dl>
+          </article>
+        );
+      })}
+      {listItems.length === 0 ? (
+        <NoDataState title="Sin licitaciones" description="No hay filas para la consulta actual." />
+      ) : null}
     </section>
   );
 }
@@ -311,6 +327,7 @@ export function WorkspaceExplorerTable({
               <th scope="col"><SortHeader label="Líneas" /></th>
               <th scope="col"><SortHeader label="Ofertas" /></th>
               <th scope="col"><SortHeader label="OC" /></th>
+              <th scope="col"><span className="table-label">Visibilidad</span></th>
               <th scope="col"><span className="table-label">Radar</span></th>
             </tr>
           </thead>
@@ -390,6 +407,11 @@ export function WorkspaceExplorerTable({
                     <td className="ui-table-number">{formatCount(item.lineCount)}</td>
                     <td className="ui-table-number">{formatCount(item.bidCount)}</td>
                     <td className="ui-table-number">{formatCount(item.purchaseOrderCount)}</td>
+                    <td>
+                      <span className="status-chip status-chip--neutral">
+                        {formatUnavailable(item.visibilidadMonto)}
+                      </span>
+                    </td>
                     <td className="ui-table-cell-watchlist">
                       <IconButton
                         icon={
@@ -415,7 +437,7 @@ export function WorkspaceExplorerTable({
                   </tr>
                   {isExpanded ? (
                     <tr key={`${item.noticeId}-expanded`} className="ui-table-expanded-row">
-                      <td colSpan={14}>
+                      <td colSpan={15}>
                         <div className="table-evidence-panel">
                           <div className="table-evidence-panel__hero">
                             <div className="table-evidence-panel__hero-copy">
@@ -538,5 +560,69 @@ export function WorkspaceExplorerTable({
         </div>
       ) : null}
     </>
+  );
+}
+
+export function WorkspacePrioritizationBoard({
+  buckets,
+  onOpenDetail,
+  detailTab,
+}: {
+  buckets: PrioritizationBucket[];
+  onOpenDetail: (tab: WorkspaceTab, noticeId: string) => void;
+  detailTab: WorkspaceTab;
+}) {
+  return (
+    <section className="prioritization-board" aria-label="Priorización determinística">
+      {buckets.map((bucket) => (
+        <article key={bucket.id} className="prioritization-board__column">
+          <header className="prioritization-board__header">
+            <div>
+              <strong>{bucket.label}</strong>
+              <small>{bucket.rule}</small>
+            </div>
+            <Chip>{formatCount(bucket.items.length)}</Chip>
+          </header>
+          {bucket.partialCount > 0 ? (
+            <div className="prioritization-board__partial">
+              {`${formatCount(bucket.partialCount)} con Cobertura parcial`}
+            </div>
+          ) : null}
+          <div className="prioritization-board__list">
+            {bucket.items.length === 0 ? (
+              <NoDataState title="Sin licitaciones" description="No hay resultados para este bucket." />
+            ) : null}
+            {bucket.items.map((entry) => (
+              <article key={entry.item.noticeId} className="prioritization-card">
+                <button
+                  type="button"
+                  className="prioritization-card__title"
+                  onClick={() => onOpenDetail(detailTab, entry.item.noticeId)}
+                >
+                  <span>{formatUnavailable(entry.item.externalNoticeCode)}</span>
+                  <strong>{entry.item.title}</strong>
+                </button>
+                <div className="prioritization-card__meta">
+                  <span className={stageClassName(entry.item.derivedStage)}>
+                    {formatStage(entry.item.derivedStage)}
+                  </span>
+                  <span>{formatDate(entry.item.closeDate)}</span>
+                  <span>{formatMoney(entry.item.estimatedAmount, entry.item.currencyCode)}</span>
+                </div>
+                <div className="prioritization-card__alerts">
+                  {entry.alerts.length === 0 ? (
+                    <span className="ui-chip">Sin alertas determinísticas</span>
+                  ) : (
+                    entry.alerts.map((alert) => <span key={alert.key} className="ui-chip">{alert.label}</span>)
+                  )}
+                </div>
+                <small className="prioritization-card__brief">Decision Brief: Sin dato</small>
+                <small className="prioritization-card__brief">Por qué revisar: Sin dato</small>
+              </article>
+            ))}
+          </div>
+        </article>
+      ))}
+    </section>
   );
 }
