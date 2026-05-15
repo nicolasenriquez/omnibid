@@ -7,9 +7,11 @@ from typing import Any
 from backend.api.routers.opportunities import (
     DETAIL_SQL,
     LIST_SQL,
+    PUBLISHED_TODAY_SQL,
     SUMMARY_SQL,
     get_opportunities_summary,
     get_opportunity_detail,
+    get_published_today_count,
     list_opportunities,
 )
 
@@ -567,3 +569,19 @@ def test_opportunities_queries_coalesce_display_fields_with_normalized_fallback(
     assert "coalesce(sn.complaint_count, ls.snapshot_complaint_count) as complaint_count" in detail_sql
     assert "coalesce(sn.notice_status_name, bi.normalized_official_status)" in detail_sql
     assert "coalesce(sn.close_date, nl.fecha_cierre)" in summary_sql
+
+
+def test_published_today_count_returns_scalar() -> None:
+    session = _DummySession([_ScalarResult((42,))])
+
+    payload = get_published_today_count(db=session)  # type: ignore[arg-type]
+    assert payload["publishedToday"] == 42
+
+
+def test_published_today_sql_uses_silver_notice_publication_date() -> None:
+    sql_text = str(PUBLISHED_TODAY_SQL)
+    assert "silver_notice" in sql_text
+    assert "publication_date" in sql_text
+    assert "::date" in sql_text
+    assert "current_date" in sql_text
+    assert "count(*)" in sql_text

@@ -12,6 +12,7 @@ from backend.api.opportunities_contract import (
     OpportunityDetailResponse,
     OpportunityListResponse,
     OpportunitySummaryResponse,
+    PublishedTodayResponse,
 )
 from backend.api.deps import get_db
 from backend.api.opportunities_query import (
@@ -249,6 +250,14 @@ SUMMARY_SQL = sa.text(
     left join normalized_licitaciones nl on nl.codigo_externo = sn.notice_id
     left join latest_snapshot ls on ls.external_notice_code = sn.notice_id
     {COUNT_AND_SUMMARY_FILTER_SQL}
+    """
+)
+
+PUBLISHED_TODAY_SQL = sa.text(
+    """
+    select count(*) as published_today
+    from silver_notice
+    where publication_date::date = current_date
     """
 )
 
@@ -711,6 +720,12 @@ def get_opportunities_summary(
     ]
 
     return {"metrics": metrics}
+
+
+@router.get("/published-today", response_model=PublishedTodayResponse)
+def get_published_today_count(db: Session = Depends(get_db)) -> dict[str, Any]:
+    row = db.execute(PUBLISHED_TODAY_SQL).one()
+    return {"publishedToday": _jsonable(row[0])}
 
 
 @router.get("/{notice_id}", response_model=OpportunityDetailResponse)

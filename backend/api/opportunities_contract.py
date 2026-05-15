@@ -39,6 +39,12 @@ class OpportunitySummaryResponse(BaseModel):
     metrics: list[OpportunitySummaryMetric]
 
 
+class PublishedTodayResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    publishedToday: int
+
+
 class OpportunityListItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

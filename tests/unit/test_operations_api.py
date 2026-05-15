@@ -11,6 +11,8 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
+from backend.api.routers.operations import API_SOURCE_REQUESTS_SUMMARY_SQL, LOADS_TODAY_SQL
+
 from backend.api.deps import get_db
 from backend.main import app
 
@@ -21,15 +23,22 @@ class _DummyResult:
         *,
         rows: list[Any] | None = None,
         scalar: int | None = None,
+        one_tuple: tuple[Any, ...] | None = None,
     ) -> None:
         self._rows = rows or []
         self._scalar = scalar
+        self._one_tuple = one_tuple
 
     def scalars(self) -> "_DummyResult":
         return self
 
     def __iter__(self):  # type: ignore[no-untyped-def]
         return iter(self._rows)
+
+    def one(self) -> tuple[Any, ...]:
+        if self._one_tuple is None:
+            raise AssertionError("one() requested but no one_tuple was configured")
+        return self._one_tuple
 
     def scalar_one(self) -> int:
         if self._scalar is None:
@@ -211,3 +220,64 @@ def test_datasets_summary_fresh_mode_failure_falls_back_to_last_snapshot() -> No
     assert session.execute_calls == 3
     assert session.rollback_calls == 1
     assert session.add_calls == 0
+
+
+def test_loads_today_returns_count() -> None:
+    session = _DummySession([_DummyResult(one_tuple=(7,))])
+    _set_db_override(session)
+
+    with TestClient(app) as client:
+        response = client.get("/loads-today")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["loadsToday"] == 7
+    assert session.execute_calls == 1
+
+
+def test_loads_today_sql_uses_pipeline_runs_started_at() -> None:
+    sql_text = str(LOADS_TODAY_SQL)
+    assert "pipeline_runs" in sql_text
+    assert "started_at" in sql_text
+    assert "::date" in sql_text
+    assert "current_date" in sql_text
+    assert "count(*)" in sql_text
+
+
+def test_api_source_requests_summary_returns_fields() -> None:
+    session = _DummySession([_DummyResult(one_tuple=(15, 200, None))])
+    _set_db_override(session)
+
+    with TestClient(app) as client:
+        response = client.get("/api-source-requests-summary")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["apiCallCount"] == 15
+    assert payload["lastHttpStatus"] == 200
+    assert payload["rateLimitDay"] is None
+    assert session.execute_calls == 1
+
+
+def test_api_source_requests_summary_returns_zero_when_no_requests_today() -> None:
+    session = _DummySession([_DummyResult(one_tuple=(0, None, None))])
+    _set_db_override(session)
+
+    with TestClient(app) as client:
+        response = client.get("/api-source-requests-summary")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["apiCallCount"] == 0
+    assert payload["lastHttpStatus"] is None
+    assert payload["rateLimitDay"] is None
+
+
+def test_api_source_requests_summary_sql_uses_api_source_request() -> None:
+    sql_text = str(API_SOURCE_REQUESTS_SUMMARY_SQL)
+    assert "api_source_request" in sql_text
+    assert "requested_at" in sql_text
+    assert "http_status" in sql_text
+    assert "rate_limit_day" in sql_text
+    assert "::date" in sql_text
+    assert "current_date" in sql_text

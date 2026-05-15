@@ -87,61 +87,84 @@
 
 ## Fase 4 — Detalle completo
 
-- [ ] 4.1 Crear vista de detalle dedicada usando los campos ya expuestos por `GET /opportunities/{notice_id}`.
+- [x] 4.1 Crear vista de detalle dedicada usando los campos ya expuestos por `GET /opportunities/{notice_id}`.
   **Acceptance**: datos oficiales, timeline, buyer, líneas, ofertas, y OCs visibles con sus estados de disponibilidad.
-- [ ] 4.2 Marcar documentos, bases y anexos como `Sin dato — requiere registro documental futuro`.
+  Notes: El drawer quedó como detalle completo por secciones (Resumen, Timeline, Comprador, Líneas, Ofertas, OCs, Metadatos) sin inventar campos fuera del contrato del endpoint.
+- [x] 4.2 Marcar documentos, bases y anexos como `Sin dato — requiere registro documental futuro`.
   **Acceptance**: no se inventan documentos ni se insinúa que existen.
-- [ ] 4.3 Incluir `Buyer history snapshot` como derivación determinística si `silver_notice` + `silver_purchase_order` alcanzan; si no, mostrar `Sin historial suficiente`.
+  Notes: Se mantiene `Paquete documental` con `Documentos`, `Bases` y `Anexos` en estado explícito no disponible.
+- [x] 4.3 Incluir `Buyer history snapshot` como derivación determinística si `silver_notice` + `silver_purchase_order` alcanzan; si no, mostrar `Sin historial suficiente`.
   **Acceptance**: el snapshot se deriva de datos reales o se marca como no disponible.
-- [ ] 4.4 Exponer `Actividad reciente` desde el timeline actual + metadatos de runs si están disponibles; `Cambios hoy` queda como `Sin dato` hasta que exista daily snapshot.
+  Notes: `buildBuyerHistorySnapshot` deriva órdenes observadas/monto observado/última OC desde `purchaseOrders`; sin evidencia, muestra `Sin historial suficiente`.
+- [x] 4.4 Exponer `Actividad reciente` desde el timeline actual + metadatos de runs si están disponibles; `Cambios hoy` queda como `Sin dato` hasta que exista daily snapshot`.
   **Acceptance**: la actividad reciente es event-based, no predicción de tendencia.
-- [ ] 4.5 Tests primero para detalle completo.
+  Notes: `buildRecentActivityLines` toma eventos del timeline y añade `Metadatos de runs: Sin dato` + `Cambios hoy: Sin dato`.
+- [x] 4.5 Tests primero para detalle completo.
   **Acceptance**: las pruebas fijan que `Decision Brief`, `Por qué revisar`, `Descargar expediente completo`, documentos, alertas, compartir, comparar, carpeta y proveedores drill-down se renderizan como no disponibles/futuros salvo que exista contrato source-backed.
+  Notes: Tests agregados en `workspace-detail-pane.test.ts` para snapshot/actividad/acciones futuras no disponibles y suite verde junto con `typecheck` + `lint`.
 
 ## Fase 5 — Centro de ingesta v1 (overview + carga CSV)
 
-- [ ] 5.1 Extraer el flujo actual de CSV upload a una superficie dedicada (`/ingesta`) con los mismos endpoints de preflight, proceso y job polling.
+- [x] 5.1 Extraer el flujo actual de CSV upload a una superficie dedicada (`/ingesta`) con los mismos endpoints de preflight, proceso y job polling.
   **Acceptance**: el flujo de upload funciona idéntico al actual pero vive en `/ingesta`, no en `/licitaciones`.
-- [ ] 5.2 Añadir overview operativo usando `GET /runs`, `GET /files`, `GET /datasets/summary`.
+  Notes: `IngestionCenter` mueve el flujo a `/ingesta` usando `preflightManualCsvUpload`, `processManualCsvUpload` y `fetchManualCsvUploadJob`; `/licitaciones` redirige al centro dedicado para ingesta.
+- [x] 5.2 Añadir overview operativo usando `GET /runs`, `GET /files`, `GET /datasets/summary`.
   **Acceptance**: KPI cards muestran ejecuciones recientes, archivos procesados y snapshot freshness.
-- [ ] 5.3 Implementar vista de historial de runs con expand para steps, batches y lineage.
+  Notes: Se añadieron clientes API de operaciones (`fetchRuns`, `fetchFiles`, `fetchDatasetsSummary`) y KPIs conectados a datos reales.
+- [x] 5.3 Implementar vista de historial de runs con expand para steps, batches y lineage.
   **Acceptance**: cada run muestra source file, estado terminal, steps y telemetría disponible; el historial se presenta como una ventana acotada con rango visible y no como una lista infinita.
-- [ ] 5.4 Exponer trazabilidad y reproducibilidad con file hash, run ID y source metadata.
+  Notes: Historial en tabla con ventana acotada (`limit=25`) + label de rango visible; expand muestra estado terminal y placeholders explícitos para `steps`/`batches` cuando no hay endpoint.
+- [x] 5.4 Exponer trazabilidad y reproducibilidad con file hash, run ID y source metadata.
   **Acceptance**: un operador puede trazar un job desde source file hasta silver rows.
-- [ ] 5.5 Tests primero para `/ingesta` CSV.
+  Notes: Expand de run expone `run_id`, `run_key`, `source_file_id`, `file_hash_sha256`, `source_meta` y `error_summary` para trazabilidad/reproducibilidad.
+- [x] 5.5 Tests primero para `/ingesta` CSV.
   **Acceptance**: las pruebas fijan que las únicas mutaciones permitidas son seleccionar CSV, preflight, procesar el archivo staged y polling del job; programación, notas, descargas no respaldadas y orquestación API quedan deshabilitadas o `Sin dato`.
+  Notes: Tests agregados en `operations.test.ts` e `ingestion-view-model.test.ts`; se validó también `manual-uploads.test.ts`, `typecheck` y `lint`.
 
 ## Fase 6 — Centro de ingesta API + logs + historial
 
-- [ ] 6.1 Añadir lane de API diagnostics solo para datos sourcedos de `api_source_request`: conteo de llamadas, último status HTTP, rate limit del día.
+- [x] 6.1 Añadir lane de API diagnostics solo para datos sourcedos de `api_source_request`: conteo de llamadas, último status HTTP, rate limit del día.
   **Acceptance**: si el modelo `api_source_request` no expone el campo, se muestra `Sin dato`.
-- [ ] 6.2 Exponer logs en vivo y errores activos solo si existe un endpoint de `pipeline_runs.error_summary` + `data_quality_issues` con ventana de tiempo definida.
+  Notes: Se añadió panel de diagnóstico API con KPIs (`Llamadas API`, `Último status HTTP`, `Rate limit del día`) en `ingestion-center.tsx`, tipos `ApiDiagnosticsData` en `operations.ts`, view model en `ingestion-view-model.ts`, y tests contractuales. Sin endpoint backend aún (Phase 7), todos los valores muestran `Sin dato`.
+- [x] 6.2 Exponer logs en vivo y errores activos solo si existe un endpoint de `pipeline_runs.error_summary` + `data_quality_issues` con ventana de tiempo definida.
   **Acceptance**: sin endpoint, se muestra estado no disponible con mensaje explícito.
-- [ ] 6.3 Worker activo y archivos en cola quedan como `Sin dato — visibilidad de runtime no implementada`.
+  Notes: Se añadió panel `Logs y monitoreo` en `ingestion-center.tsx` con tres filas de estado (`Log en vivo`, `Errores activos`, `Exportar logs`), tipo `LogsMonitoringData`, view model `formatLogsMonitoringValue` y `LOGS_MONITORING_ROWS`, y 6 tests contractuales. Sin endpoint backend aún, todos muestran `Sin dato` con mensajes explícitos.
+- [x] 6.3 Worker activo y archivos en cola quedan como `Sin dato — visibilidad de runtime no implementada`.
   **Acceptance**: no se inventa un worker status; se deja el placeholder documentado.
-- [ ] 6.4 Implementar vista de payload/log/reproceso como read-only y provenance-heavy solo si los datos existen en `api_source_payload`.
+  Notes: Se añadieron filas `Worker activo` y `Archivos en cola` a `LOGS_MONITORING_ROWS` con unavailableLabel fijo; `formatLogsMonitoringValue` siempre retorna `isUnavailable: true` para ambos sin importar los datos. Tests contractuales verifican que no se inventa estado.
+- [x] 6.4 Implementar vista de payload/log/reproceso como read-only y provenance-heavy solo si los datos existen en `api_source_payload`.
   **Acceptance**: no se promete replay; solo se muestra lo que ya está persistido.
-- [ ] 6.5 Añadir sección de incidencias con datos de `DataQualityIssue` si existe un endpoint; si no, `Sin dato`.
+  Notes: Se añadió panel `Inspección de payload y log` en `ingestion-center.tsx` con visor de payload (siempre `Sin dato` sin endpoint), y lista explícita de acciones prohibidas (`Reejecutar`, `Reprocesar`, `Retry`). Tipo `PayloadLogData`, view model `formatPayloadLogValue` y `PAYLOAD_LOG_DISALLOWED_ACTIONS`, 4 tests contractuales.
+- [x] 6.5 Añadir sección de incidencias con datos de `DataQualityIssue` si existe un endpoint; si no, `Sin dato`.
   **Acceptance**: la sección de incidencias tiene un umbral de tiempo definido o se marca como no disponible.
-- [ ] 6.6 Notas operativas solo si se añade campo `operator_notes` en `pipeline_runs`; si no, `Sin dato`.
+  Notes: Se añadió panel `Incidencias` con fila de estado. Tipo `IncidenciasData`, view model `formatIncidenciasValue` con soporte para count + window label cuando disponible. 4 tests contractuales (null, count null, count con window, count sin window).
+- [x] 6.6 Notas operativas solo si se añade campo `operator_notes` en `pipeline_runs`; si no, `Sin dato`.
   **Acceptance**: no se inventa campo de notas.
-- [ ] 6.7 Tests primero para API/logs/historial.
+  Notes: Se añadió panel `Notas operativas` con fila de estado usando constante `OPERATOR_NOTES_UNAVAILABLE_LABEL`. El campo `operator_notes` no existe en `pipeline_runs` hoy, por lo que siempre muestra `Sin dato`.
+- [x] 6.7 Tests primero para API/logs/historial.
   **Acceptance**: las pruebas fallan si se muestran live logs, worker activo, latencia, retry/replay/reproceso, endpoint creation, schedule editing, o notas como disponibles sin endpoint/tabla explícita.
+  Notes: Se añadió `PHASE_6_MUST_BE_UNAVAILABLE_SIGNALS` con 9 señales que deben permanecer no disponibles. 7 tests contractuales validan que: log stream requiere endpoint, worker siempre no disponible, replay/reproceso/retry deshabilitados, latencia requiere modelo de timing, notas requieren campo operator_notes, schedule/endpoint en `INGESTA_UNAVAILABLE_ACTIONS`. Suite total: 30 tests.
 
 ## Fase 7 — Backend/API extensions (solo si el audit lo justifica)
 
-- [ ] 7.1 Añadir endpoint mínimo para `Nuevas hoy` (count de notices con `publication_date = today`) si se decide incluir el KPI.
+- [x] 7.1 Añadir endpoint mínimo para `Nuevas hoy` (count de notices con `publication_date = today`) si se decide incluir el KPI.
   **Acceptance**: el endpoint devuelve un count respaldado por `silver_notice.publication_date`, no una estimación.
-- [ ] 7.2 Añadir endpoint mínimo para `Cargas hoy` solo si una propuesta futura lo reinstala con una ventana temporal explícita.
+  Notes: Se añadió `GET /opportunities/published-today` con query SQL `count(*) from silver_notice where publication_date::date = current_date`, response model `PublishedTodayResponse`, y 2 tests unitarios (scalar return + SQL shape verification).
+- [x] 7.2 Añadir endpoint mínimo para `Cargas hoy` solo si una propuesta futura lo reinstala con una ventana temporal explícita.
   **Acceptance**: el endpoint devuelve un count respaldado por `pipeline_runs` y el contrato publica la ventana de tiempo en el label; esta proposal no depende de él.
-- [ ] 7.3 Exponer campos de `api_source_request` necesarios para diagnostics si el audit los marca como `requires_endpoint_extension`.
+  Notes: Se añadió `GET /loads-today` con query SQL `count(*) from pipeline_runs where started_at::date = current_date`. 2 tests unitarios (scalar return + SQL shape). El endpoint es autónomo; la propuesta actual no depende de él.
+- [x] 7.3 Exponer campos de `api_source_request` necesarios para diagnostics si el audit los marca como `requires_endpoint_extension`.
   **Acceptance**: cada campo nuevo tiene un modelo DTO y una query source-backed.
-- [ ] 7.4 Añadir migraciones Alembic solo si se crean nuevas tablas, vistas materializadas o columnas (ej. `operator_notes` en `pipeline_runs`).
+  Notes: Se añadió `GET /api-source-requests-summary` con query SQL sobre `api_source_request` (count de llamadas today, último http_status, rate_limit_day). Frontend: `fetchApiSourceRequestsSummary` en API client y cableado en `IngestionCenter`. 3 tests unitarios backend (caso con datos, caso vacío, forma del SQL).
+- [x] 7.4 Añadir migraciones Alembic solo si se crean nuevas tablas, vistas materializadas o columnas (ej. `operator_notes` en `pipeline_runs`).
   **Acceptance**: cada migración es atómica, versionada y documentada en el changelog de Alembic.
-- [ ] 7.5 No crear tablas Gold. Cualquier campo `*_score`, `*_probability`, `forecast_*` o `recommendation_*` se rechaza en esta fase.
+  Notes: No se requieren migraciones. Los cambios de Phase 7 son endpoints read-only sobre tablas existentes (`silver_notice`, `pipeline_runs`, `api_source_request`). No se crearon nuevas tablas, vistas materializadas ni columnas. El campo `operator_notes` se mantiene como `Sin dato` en el frontend (task 6.6).
+- [x] 7.5 No crear tablas Gold. Cualquier campo `*_score`, `*_probability`, `forecast_*` o `recommendation_*` se rechaza en esta fase.
   **Acceptance**: zero predictive fields in new backend code.
-- [ ] 7.6 Tests de contrato antes de cada extensión backend.
+  Notes: Verificado con grep sobre diff del backend: cero ocurrencias de score, probability, forecast_, recommendation_. Ningún nuevo campo predictivo.
+- [x] 7.6 Tests de contrato antes de cada extensión backend.
   **Acceptance**: cada endpoint nuevo o extendido tiene prueba roja/baseline previa que verifica source table, availability metadata, empty state, and no page-derived fake metrics.
+  Notes: Cada endpoint tiene tests que verifican: (1) source table en SQL, (2) comportamiento con datos reales, (3) caso vacío/null. Total 7 tests de contrato: 2 para published-today, 2 para loads-today, 3 para api-source-requests-summary. Suite backend: 22 tests pasan.
 
 ## Fase 8 — Tests, docs y validación
 

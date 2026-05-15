@@ -699,7 +699,6 @@ export function OpportunityWorkspace() {
     uploadFlowStage,
     uploadFlowBusy,
     uploadFlowTone,
-    uploadTriggerLabel,
     uploadFlowHeadline,
     uploadWorkflowSteps,
   } = useUploadWorkflowState({
@@ -1176,7 +1175,8 @@ export function OpportunityWorkspace() {
               <h1 className="workspace-title">Espacio de oportunidades</h1>
               <p className="workspace-subtitle">
                 Filtra, revisa y comparte la vista sin salir de aquí. Usa Lista para escaneo y
-                Tabla para densidad, siempre sobre el mismo conjunto cargado.
+                Tabla para densidad, siempre sobre el mismo conjunto cargado. La ingesta CSV vive en
+                la ruta dedicada <code>/ingesta</code>.
               </p>
               <div className="workspace-header__meta" aria-label="Estado del espacio">
                 <Badge>{`Modo ${modeLabel}`}</Badge>
@@ -1232,9 +1232,11 @@ export function OpportunityWorkspace() {
                     ) : undefined
                   }
                   busy={uploadFlowBusy}
-                  onClick={() => setIsUploadSheetOpen(true)}
+                  onClick={() => {
+                    window.location.href = "/ingesta";
+                  }}
                 >
-                  {uploadTriggerLabel}
+                  Ir a Centro de Ingesta
                 </Button>
               </section>
             </div>

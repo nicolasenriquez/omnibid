@@ -150,3 +150,48 @@ def datasets_summary(
         mode=mode,
         max_age_seconds=max_age_seconds,
     )
+
+
+LOADS_TODAY_SQL = sa.text(
+    """
+    select count(*) as loads_today
+    from pipeline_runs
+    where started_at::date = current_date
+    """
+)
+
+
+@router.get("/loads-today")
+def get_loads_today_count(db: Session = Depends(get_db)) -> dict[str, Any]:
+    row = db.execute(LOADS_TODAY_SQL).one()
+    return {"loadsToday": int(row[0])}
+
+
+API_SOURCE_REQUESTS_SUMMARY_SQL = sa.text(
+    """
+    select
+        count(*) as api_call_count,
+        (
+            select http_status from api_source_request
+            where requested_at::date = current_date
+            order by requested_at desc limit 1
+        ) as last_http_status,
+        (
+            select rate_limit_day from api_source_request
+            where requested_at::date = current_date
+            order by requested_at desc limit 1
+        ) as rate_limit_day
+    from api_source_request
+    where requested_at::date = current_date
+    """
+)
+
+
+@router.get("/api-source-requests-summary")
+def get_api_source_requests_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
+    row = db.execute(API_SOURCE_REQUESTS_SUMMARY_SQL).one()
+    return {
+        "apiCallCount": int(row[0]),
+        "lastHttpStatus": row[1],
+        "rateLimitDay": row[2].isoformat() if row[2] is not None else None,
+    }

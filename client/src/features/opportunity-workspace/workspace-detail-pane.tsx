@@ -50,6 +50,19 @@ export const DETAIL_UNAVAILABLE_EVIDENCE = [
   { key: "bases", label: "Bases", value: DETAIL_UNAVAILABLE_EVIDENCE_MESSAGE },
   { key: "anexos", label: "Anexos", value: DETAIL_UNAVAILABLE_EVIDENCE_MESSAGE },
 ] as const;
+export const BUYER_HISTORY_INSUFFICIENT = "Sin historial suficiente";
+export const DAILY_CHANGES_UNAVAILABLE = "Cambios hoy: Sin dato";
+export const RUN_METADATA_UNAVAILABLE = "Metadatos de runs: Sin dato";
+export const DETAIL_FUTURE_ACTIONS = [
+  "Decision Brief",
+  "Por qué revisar",
+  "Descargar expediente completo",
+  "Alertas avanzadas",
+  "Compartir",
+  "Comparar",
+  "Carpeta",
+  "Proveedores drill-down",
+] as const;
 
 function buildChileCompraNoticeUrl(externalNoticeCode: string | null): string | null {
   if (!externalNoticeCode) {
@@ -60,6 +73,53 @@ function buildChileCompraNoticeUrl(externalNoticeCode: string | null): string | 
     return null;
   }
   return `${CHILECOMPRA_NOTICE_URL}?idlicitacion=${encodeURIComponent(code)}`;
+}
+
+export function buildBuyerHistorySnapshot(detail: OpportunityDetail): string[] {
+  const purchaseOrders = detail.purchaseOrders;
+  if (purchaseOrders.length === 0) {
+    return [BUYER_HISTORY_INSUFFICIENT];
+  }
+
+  const totalOrders = purchaseOrders.length;
+  const knownAmounts = purchaseOrders
+    .map((order) => order.purchaseOrderAmount)
+    .filter((value): value is number => typeof value === "number");
+  const totalKnownAmount =
+    knownAmounts.length > 0
+      ? knownAmounts.reduce((accumulator, amount) => accumulator + amount, 0)
+      : null;
+  const latestOrderDate = purchaseOrders
+    .map((order) => order.purchaseOrderCreatedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort((left, right) => right.localeCompare(left))[0] ?? null;
+
+  return [
+    `Órdenes observadas: ${formatCount(totalOrders)}`,
+    `Monto observado: ${formatMoney(totalKnownAmount, detail.currencyCode)}`,
+    `Última OC observada: ${formatDate(latestOrderDate)}`,
+  ];
+}
+
+export function buildRecentActivityLines(detail: OpportunityDetail): string[] {
+  const lines: string[] = [];
+  if (detail.timeline.length > 0) {
+    const recentTimeline = [...detail.timeline]
+      .filter((event) => Boolean(event.date))
+      .sort((left, right) => {
+        const leftDate = left.date ?? "";
+        const rightDate = right.date ?? "";
+        return rightDate.localeCompare(leftDate);
+      })
+      .slice(0, 3);
+
+    for (const event of recentTimeline) {
+      lines.push(`${event.label}: ${formatDate(event.date)}`);
+    }
+  }
+  lines.push(RUN_METADATA_UNAVAILABLE);
+  lines.push(DAILY_CHANGES_UNAVAILABLE);
+  return lines;
 }
 
 function NoDataState({
@@ -345,6 +405,12 @@ export function WorkspaceDetailPane({
             <span>{`Código unidad: ${formatUnavailable(detailState.data.buyer.contractingUnitCode)}`}</span>
           </DetailSection>
 
+          <DetailSection title="Historial del comprador (snapshot)">
+            {buildBuyerHistorySnapshot(detailState.data).map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </DetailSection>
+
           <DetailSection title="Económico y evidencia">
             <span>{`Ofertas: ${
               detailState.data.offers.length > 0
@@ -493,10 +559,22 @@ export function WorkspaceDetailPane({
             )}
           </DetailSection>
 
+          <DetailSection title="Actividad reciente">
+            {buildRecentActivityLines(detailState.data).map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </DetailSection>
+
           <DetailSection title="Metadatos">
             <span>{`Identificador interno: ${detailState.data.noticeId}`}</span>
             <span>{`Código externo: ${formatUnavailable(detailState.data.externalNoticeCode)}`}</span>
             <span>Fuente: API de oportunidades en modo lectura.</span>
+          </DetailSection>
+
+          <DetailSection title="Acciones futuras">
+            {DETAIL_FUTURE_ACTIONS.map((action) => (
+              <span key={action}>{`${action}: Sin dato`}</span>
+            ))}
           </DetailSection>
         </>
       ) : null}
