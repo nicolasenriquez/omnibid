@@ -10,7 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Environment contract separation runbook + SDD reference:
+- Ingestion Center (`/ingesta`) with dedicated operational surface:
+  - API diagnostics panel (live call count, HTTP status, rate limit from `api_source_request`)
+  - Logs y monitoreo panel (5 status rows: log stream, active errors, export, worker, queue)
+  - Payload/log inspection panel with explicit replay/reproceso/retry prohibition
+  - Incidencias panel with DataQualityIssue time-window contract
+  - Notas operativas placeholder (field `operator_notes` not yet in `pipeline_runs`)
+  - Shared view model contracts: `ApiDiagnosticsData`, `LogsMonitoringData`, `PayloadLogData`, `IncidenciasData`
+  - Phase 6 unavailable-signals contract (9 signals locked as unavailable until backend endpoints exist)
+- Backend read-only endpoints for Ingestion Center consumption:
+  - `GET /opportunities/published-today` — count from `silver_notice.publication_date::date = current_date`
+  - `GET /loads-today` — count from `pipeline_runs.started_at::date = current_date`
+  - `GET /api-source-requests-summary` — call count, last HTTP status, rate limit from `api_source_request`
+- Opportunity workspace detail enhancements:
+  - Buyer history snapshot (deterministic derivation from purchase-order evidence)
+  - Recent activity lines from timeline events with explicit unavailable metadata
+  - Future-actions placeholder section (Decision Brief, alerts, compare, share, etc.)
+- Workflow routing: CSV upload flow moved to dedicated `/ingesta` route; `/licitaciones` redirects users to Ingestion Center
+- 30 frontend contract tests and 22 backend unit tests for all new surfaces and endpoints
   - canonical matrix for host dev, Docker dev, CI, and production env authority
   - documented `development` vs `production` semantics and legacy alias transition behavior
   - explicit Mercado Publico sync-lane opt-in guidance for API enablement

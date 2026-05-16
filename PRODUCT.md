@@ -10,7 +10,7 @@ Procurement analysts and managers form the primary user layer. They browse, filt
 
 ## Product Purpose
 
-Omnibid provides a deterministic procurement data workspace. Users search and filter licitaciones by stage, close date, amount, buyer, and category; pivot between radar (kanban) and explorer (table) views; and drill into individual opportunity detail with line/offer/purchase-order evidence. The pipeline layer ingests Mercado Público datasets and manual CSV uploads into a traceable raw-to-normalized data foundation.
+Omnibid provides a deterministic procurement data workspace across two coordinated surfaces: an **Opportunity Workspace** for review and triage, and an **Ingestion Center** for operational intake and diagnostics. Users search and filter licitaciones by stage, close date, amount, buyer, and category; pivot between Lista (scan cards) and Tabla (dense columnar table) views overriding the same dataset; and drill into individual opportunity detail with line/offer/purchase-order evidence, buyer history snapshots, and explicit availability states. The Ingestion Center exposes operational lineage — runs, files, dataset snapshots, API diagnostics, and CSV upload flow — keeping ingestion diagnostics separate from commercial review. The pipeline layer ingests Mercado Público datasets and manual CSV uploads into a traceable raw-to-normalized data foundation.
 
 ## Brand Personality
 

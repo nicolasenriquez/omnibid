@@ -52,6 +52,7 @@ Out of scope:
 - Read-only first: the workspace must not imply persistence or authority that does not exist.
 - KPI minimalism: keep only direct counts, sums, or existing summary metrics in v1; anything that needs a trend baseline, alert window, or narrative interpretation must stay unavailable until a dedicated read model exists. Day-window KPIs like `Cargas hoy` stay out of v1 until the window is explicitly labeled and backed by a dedicated contract.
 - Missing-data policy: hide a whole section only when the concept is not modeled in v1; if a field is supported but absent for a specific record, render `Sin dato` in cards and drawers, and use `-` only in dense table cells when compact scanability is more important than prose.
+- Performance and memory discipline: keep the first viewport summary-first, reuse the same dataset across `Lista` and `Tabla`, load detail evidence on demand, bound history windows explicitly, and avoid duplicate client-side caches or infinite feeds.
 - Incremental by design: each phase must be shippable and testable on its own.
 - Data-availability gating: each mockup element must be classified before implementation.
 
@@ -88,6 +89,14 @@ Out of scope:
 ### Modified Capabilities
 
 - `opportunity-workspace`: modifies the existing `/licitaciones` read-only workspace into scan-first `Lista`, `Tabla`, `Priorización`, `Seguimiento`, and evidence-first detail surfaces while preserving current `/opportunities` contracts and compatibility.
+
+## Execution and Validation
+
+- Discovery and planning should follow the repo-local command flow: `/prime`, `/next-proposal`, and `/plan`.
+- Implementation should use the canonical Docker-first checks from the repo docs: `just compose-up`, `just docker-pipeline-full`, and `just docker-smoke`.
+- Final review and acceptance should use `/execute`, `/validate`, and `/design-review` where relevant.
+- The Mercado Publico API contract must stay aligned with `docs/standards/mercado-publico-api-standard.md`.
+- UI tokens and layout must stay aligned with `client/src/styles/tokens.css`, `client/src/components/ui/`, and the shared design standards in `docs/standards/`.
 
 ## Impact
 

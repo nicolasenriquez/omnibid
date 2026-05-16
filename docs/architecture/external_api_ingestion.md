@@ -116,3 +116,4 @@ All recipes are Docker-first and build-aware so command execution uses current i
 - runtime and module boundaries: `docs/architecture/system_architecture.md`
 - data layers and read-model boundaries: `docs/architecture/data_architecture.md`
 - operational table inventory and lineage context: `docs/architecture/data_model.md`
+- Mercado Publico API standard: `docs/standards/mercado-publico-api-standard.md`

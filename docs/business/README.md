@@ -25,9 +25,10 @@ It is written for both humans and agents, but it is not legal advice and does no
 7. `docs/business/data_sources_downloads_vs_api.md`
 8. `docs/business/downloaded_csv_contracts.md`
 9. `docs/business/api_contracts_market_public.md`
-10. `docs/business/domain_glossary.md`
-11. `docs/business/intermediary_business_model.md`
-12. `docs/business/opportunity_analysis_framework.md`
+10. `docs/standards/mercado-publico-api-standard.md`
+11. `docs/business/domain_glossary.md`
+12. `docs/business/intermediary_business_model.md`
+13. `docs/business/opportunity_analysis_framework.md`
 
 ## Boundary
 This folder captures business meaning, observed source behavior, and product implications.

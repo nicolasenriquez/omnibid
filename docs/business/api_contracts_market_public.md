@@ -3,6 +3,8 @@
 ## Purpose
 Document the operational API contract separately from the monthly CSV downloads.
 
+For the long-form standard, see [`docs/standards/mercado-publico-api-standard.md`](../standards/mercado-publico-api-standard.md).
+
 ## Audience
 - backend and data pipeline engineers
 - agents that need to refresh active opportunities or fetch detail by code

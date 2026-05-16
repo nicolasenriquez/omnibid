@@ -42,6 +42,14 @@ The new screenshots are visual north stars only. They are not contracts. The des
 - public SEO or public-facing procurement catalog work
 - documents/bases/anexos claims unless the audit proves a source-backed path
 
+## UI/UX And Performance Constraints
+
+- Keep the first viewport scan-first: summary metrics, primary filters, and the current review queue should load before any deep evidence expansion.
+- Reuse one data set for `Lista` and `Tabla`; do not duplicate fetches or maintain separate client caches for the same row grain.
+- Load detail evidence on demand and keep long histories bounded to explicit windows so the UI stays predictable and memory-light.
+- Preserve the token-driven design system, short motion, and explicit loading/empty/unavailable states so the workspace reads cleanly while data is still arriving.
+- Keep responsive/mobile work deferred until the desktop workflow is stable and the shared shell has parity.
+
 ## Decisions
 
 1. **One product shell, three surfaces.**

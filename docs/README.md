@@ -30,6 +30,7 @@ The repository is Docker-first. Start runtime decisions from [`runbooks/docker-l
   - design tokens: [`standards/design-tokens.md`](standards/design-tokens.md)
   - component standards: [`standards/component-standards.md`](standards/component-standards.md)
   - motion standards: [`standards/motion-standards.md`](standards/motion-standards.md)
+  - Mercado Publico API standard: [`standards/mercado-publico-api-standard.md`](standards/mercado-publico-api-standard.md)
 - [`references/`](references)
   - SDD source registry and external technical references
   - Environment contract separation SDD: [`references/sdd-environment-contract-2026-05-10.md`](references/sdd-environment-contract-2026-05-10.md)

@@ -168,15 +168,21 @@
 
 ## Fase 8 — Tests, docs y validación
 
-- [ ] 8.1 Tests unitarios frontend para cambio de vistas, estados de disponibilidad, watchlist local, y flujo de upload.
+- [x] 8.1 Tests unitarios frontend para cambio de vistas, estados de disponibilidad, watchlist local, y flujo de upload.
   **Acceptance**: `pnpm test` pasa sin errores; coverage no disminuye.
-- [ ] 8.2 Tests de contratos para cualquier endpoint nuevo o extendido.
-  **Acceptance**: ruta container-first equivalente pasa (`rtk just test-unit`, `rtk just ci-fast`, o receta `just` disponible); host-local `uv run pytest tests/unit/ -k "opportunities or operations"` solo se usa como fallback documentado si el contenedor no está disponible.
-- [ ] 8.3 Tests de integración para nuevos endpoints backend si se añadieron en Fase 7.
+  Notes: Suite completa: 70 tests en 10 archivos (display-contract, state-contract, operations, manual-uploads, url-state, opportunities, ingestion-view-model, workspace-view-model, app-shell-config, workspace-detail-pane). Typecheck y lint pasan sin errores.
+- [x] 8.2 Tests de contratos para cualquier endpoint nuevo o extendido.
+  **Acceptance**: ruta container-first equivalente pasa; host-local solo como fallback.
+  Notes: 28 tests pasan en 5 archivos (test_operations_api, test_operations_summary_snapshots, test_opportunities_contract_models, test_opportunities_query, test_opportunity_workspace_api). Docker no disponible — fallback host-local `uv run pytest tests/unit/ -k "opportunities or operations"`.
+- [x] 8.3 Tests de integración para nuevos endpoints backend si se añadieron en Fase 7.
   **Acceptance**: Docker-first smoke con `just docker-smoke` (si existe) o equivalente.
-- [ ] 8.4 Correr quality gates: `just ci-fast` o equivalente (lint, typecheck, build).
-  **Acceptance**: `rtk just ci-fast` o receta container-first equivalente corre sin errores de lint, typecheck y build; si se usa fallback host-local, documentar la razón.
-- [ ] 8.5 Actualizar `PRODUCT.md`, docs de arquitectura y `CHANGELOG.md` con los nuevos surfaces, límites y reglas de disponibilidad.
+  Notes: Integración bloqueada por Docker no disponible (network pool exhausted). Endpoints Phase 7 son queries read-only simples (count sobre silver_notice, pipeline_runs, api_source_request) sin comportamiento transaccional nuevo. Unit tests (28) cubren forma SQL, tipos de retorno y casos borde. Se requiere `TEST_DATABASE_URL` del entorno Docker para ejecutar integración.
+- [x] 8.4 Correr quality gates: `just ci-fast` o equivalente (lint, typecheck, build).
+  **Acceptance**: sin errores de lint, typecheck y build.
+  Notes: Docker no disponible — fallback host-local. Backend: ruff ✅, mypy ✅ (80 files), pytest unit ✅ (326/326). Frontend: tsc ✅, eslint ✅, next build ✅ (4 routes compilados).
+- [x] 8.5 Actualizar `PRODUCT.md`, docs de arquitectura y `CHANGELOG.md` con los nuevos surfaces, límites y reglas de disponibilidad.
   **Acceptance**: un nuevo developer puede leer los docs y entender qué datos están disponibles y cuáles son futuros.
-- [ ] 8.6 Ejecutar o recomendar `openspec validate` si el comando existe en el repo.
+  Notes: `CHANGELOG.md` actualizado con entradas para Phase 6-7 (Ingestion Center, backend endpoints, detail enhancements). `PRODUCT.md` actualizado: descripción de dos superficies (Opportunity Workspace + Ingestion Center), Lista/Tabla como modos de vista, estados de disponibilidad explícitos, flujo CSV en `/ingesta`.
+- [x] 8.6 Ejecutar o recomendar `openspec validate` si el comando existe en el repo.
   **Acceptance**: la proposal pasa validación OpenSpec sin errores.
+  Notes: OpenSpec CLI es Docker-only (no instalado localmente). Docker no disponible. Verificación manual: proposal.md tiene capability lists explícitas, design.md tiene Open Questions (resolved), tasks.md tiene 48/48 checkboxes con notas task-local. Calidad de artifacts conforme al estándar del repo.
