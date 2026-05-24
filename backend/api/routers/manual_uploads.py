@@ -25,6 +25,10 @@ from backend.ingestion.manual_uploads import (
 from backend.db.session import SessionLocal
 from backend.models.operational import IngestionBatch, PipelineRun, PipelineRunStep, SourceFile
 from backend.pipeline.orchestration.daily_pipeline import run_normalized_build, run_registered_raw_ingest
+from backend.pipeline.load.loading_center_metadata import (
+    append_load_artifact,
+    set_contract_result_snapshot,
+)
 
 router = APIRouter(prefix="/uploads/procurement-csv", tags=["manual_uploads"])
 DEFAULT_BACKGROUND_TASKS = BackgroundTasks()
@@ -320,6 +324,13 @@ def _register_source_file(
     preflight: ManualCsvPreflight,
     process_started_at: datetime,
 ) -> tuple[SourceFile, bool]:
+    contract_details = {
+        "dataset_type": preflight.dataset_type,
+        "row_count": preflight.row_count,
+        "file_hash_sha256": preflight.file_hash_sha256,
+        "missing_required_columns": list(preflight.missing_required_columns),
+    }
+    contract_state = "passed" if len(preflight.missing_required_columns) == 0 else "blocked"
     existing = db.execute(
         sa.select(SourceFile).where(SourceFile.file_hash_sha256 == preflight.file_hash_sha256)
     ).scalar_one_or_none()
@@ -336,6 +347,22 @@ def _register_source_file(
             **preflight.to_metadata_dict(),
             "process_started_at": process_started_at.isoformat(),
         }
+        source_meta = append_load_artifact(
+            metadata=source_meta,
+            artifact_kind="manual_csv_staged_file",
+            artifact_ref=preflight.staged_file_path,
+            artifact_hash_sha256=preflight.file_hash_sha256,
+            artifact_meta={"dataset_type": preflight.dataset_type},
+        )
+        source_meta = set_contract_result_snapshot(
+            metadata=source_meta,
+            source_lane="manual_csv",
+            contract_version="manual_csv.v1",
+            state=contract_state,
+            warnings=[],
+            blockers=[] if contract_state == "passed" else [{"code": "missing_required_columns"}],
+            details=contract_details,
+        )
         source_file.source_meta = source_meta
         return cast(SourceFile, source_file), False
 
@@ -354,6 +381,22 @@ def _register_source_file(
                 "process_started_at": process_started_at.isoformat(),
             }
         },
+    )
+    source_file.source_meta = append_load_artifact(
+        metadata=_dict_any(source_file.source_meta),
+        artifact_kind="manual_csv_staged_file",
+        artifact_ref=preflight.staged_file_path,
+        artifact_hash_sha256=preflight.file_hash_sha256,
+        artifact_meta={"dataset_type": preflight.dataset_type},
+    )
+    source_file.source_meta = set_contract_result_snapshot(
+        metadata=_dict_any(source_file.source_meta),
+        source_lane="manual_csv",
+        contract_version="manual_csv.v1",
+        state=contract_state,
+        warnings=[],
+        blockers=[] if contract_state == "passed" else [{"code": "missing_required_columns"}],
+        details=contract_details,
     )
     db.add(source_file)
     return source_file, True

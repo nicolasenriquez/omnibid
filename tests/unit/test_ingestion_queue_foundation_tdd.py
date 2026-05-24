@@ -161,6 +161,7 @@ def test_ingestion_unit_lineage_contract_persists_source_metadata() -> None:
 
     assert payload["job_id"] == "job-1"
     assert payload["source_kind"] == "manual_csv"
+    assert payload["source_lane"] == "manual_csv"
     assert payload["dataset_type"] == "licitacion"
     assert payload["source_file_id"] == "file-1"
     assert payload["metadata"]["rows_read"] == 10

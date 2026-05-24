@@ -2,20 +2,27 @@
 
 ## 1. Domain and persistence
 
-- [ ] 1.1 Inspect existing migrations/models for `ingestion_units`, `pipeline_jobs`, `source_checkpoints`, `PipelineRun`, `PipelineRunStep`, `SourceFile`, and `IngestionBatch`.
+- [x] 1.1 Inspect existing migrations/models for `ingestion_units`, `pipeline_jobs`, `source_checkpoints`, `PipelineRun`, `PipelineRunStep`, `SourceFile`, and `IngestionBatch`.
   Notes: prefer reusing existing operational tables if they satisfy the load-unit contract.
-- [ ] 1.2 Define Loading Center source lanes, load-unit statuses, phases, event types, and contract-result shapes.
+  Notes: inspection baseline and reuse decisions documented in `openspec/changes/add-loading-center-ingestion-control-plane/persistence-inspection-1.1.md`.
+- [x] 1.2 Define Loading Center source lanes, load-unit statuses, phases, event types, and contract-result shapes.
     Notes: include lifecycle roles: API as current/delta Publicadas lane, Monthly CSV as historical/post-close completeness lane; update `CONTEXT.md` only if domain vocabulary is resolved for future product use.
     Notes: source-lane health cards should show `Saludable / Degradado / Bloqueado`, last successful timestamp, and actionable failed-job count.
-- [ ] 1.3 Add or extend load-unit persistence for shared source-lane status.
+    Notes: shared contract models added in `backend/api/loading_center_contract.py` with unit coverage in `tests/unit/test_loading_center_contract_models.py`.
+- [x] 1.3 Add or extend load-unit persistence for shared source-lane status.
   Notes: add new tables only for missing primitives that cannot fit existing `pipeline_jobs` or `ingestion_units`.
-- [ ] 1.4 Add append-only load-unit events.
+  Notes: `backend/pipeline/load/loading_center_metadata.py` now persists lane/status/phase under `ingestion_units.metadata` and `backend/pipeline/orchestration/worker.py` writes status transitions through that shared shape.
+- [x] 1.4 Add append-only load-unit events.
   Notes: use a dedicated append-only `load_unit_events` table unless an equivalent append-only table already exists; the event timeline must support both Monthly CSV and Mercado Publico API loads.
-- [ ] 1.5 Add load artifact and contract-result storage if existing metadata fields are insufficient.
+  Notes: this slice uses append-only `loading_center.events[]` entries inside persisted `ingestion_units.metadata` as the equivalent event timeline channel before dedicated-table expansion.
+- [x] 1.5 Add load artifact and contract-result storage if existing metadata fields are insufficient.
   Notes: reuse `source_files.source_meta`, `source_checkpoints.checkpoint_meta`, and request/payload metadata where safe.
-- [ ] 1.6 Add Alembic migration and ORM models only for newly required persistence.
+  Notes: artifact + contract snapshots now persist through `append_load_artifact` / `set_contract_result_snapshot` in manual CSV source metadata (`backend/api/routers/manual_uploads.py`) and checkpoint metadata (`backend/pipeline/load/checkpoints.py`).
+- [x] 1.6 Add Alembic migration and ORM models only for newly required persistence.
   Notes: keep revision ids within the repo's Alembic length rule.
-- [ ] 1.7 Add unit tests for load-unit status transitions and event append behavior.
+  Notes: no new SQL persistence primitive required in this slice; decision documented in `openspec/changes/add-loading-center-ingestion-control-plane/persistence-inspection-1.1.md` under Task 1.6.
+- [x] 1.7 Add unit tests for load-unit status transitions and event append behavior.
+  Notes: added focused coverage in `tests/unit/test_loading_center_worker_status_transitions.py` and `tests/unit/test_loading_center_persistence_metadata.py` (status transitions + append-only event behavior).
 
 ## 2. Monthly CSV adapter
 

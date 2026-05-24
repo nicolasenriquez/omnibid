@@ -11,6 +11,11 @@ from sqlalchemy.orm import Session
 from backend.models.ingestion_jobs import IngestionUnit
 from backend.pipeline.load.checkpoints import mark_source_checkpoint_consumed
 from backend.pipeline.load import queue
+from backend.pipeline.load.loading_center_metadata import (
+    append_load_unit_event,
+    resolve_source_lane,
+    seed_load_unit_metadata,
+)
 
 JobHandler = Callable[..., Mapping[str, Any] | None]
 
@@ -55,13 +60,16 @@ def build_ingestion_unit_payload(
     dataset_type = _require_non_empty_text(job.get("dataset_type"), field_name="dataset_type")
     payload = job.get("payload")
     payload_mapping = _dict_any(payload)
+    source_lane = resolve_source_lane(source_kind)
     return {
         "job_id": job.get("id"),
         "source_checkpoint_id": job.get("source_checkpoint_id"),
         "source_kind": source_kind,
+        "source_lane": source_lane,
         "dataset_type": dataset_type,
         "source_file_id": payload_mapping.get("source_file_id"),
         "api_call_id": payload_mapping.get("api_call_id"),
+        "mode": payload_mapping.get("mode"),
         "period_start": payload_mapping.get("period_start"),
         "period_end": payload_mapping.get("period_end"),
         "raw_min_id": payload_mapping.get("raw_min_id"),
@@ -93,7 +101,20 @@ def create_ingestion_unit(
         raw_min_id=payload["raw_min_id"],
         raw_max_id=payload["raw_max_id"],
         status="started",
-        metadata_json=payload["metadata"],
+        metadata_json=append_load_unit_event(
+            metadata=seed_load_unit_metadata(
+                metadata=payload["metadata"],
+                source_lane=payload["source_lane"],
+                status="running",
+                phase="queued",
+            ),
+            event_type="started",
+            status="running",
+            phase="queued",
+            source_lane=payload["source_lane"],
+            message="Load unit created from claimed pipeline job.",
+            metrics={"job_type": job.get("job_type"), "mode": payload.get("mode")},
+        ),
     )
     session.add(unit)
     session.flush()
@@ -114,7 +135,21 @@ def mark_ingestion_unit_completed(
     if metadata_patch:
         next_meta.update(dict(metadata_patch))
     completed_at = finished_at or datetime.now(UTC)
-    _set_model_attr(unit, "metadata_json", next_meta)
+    lane = resolve_source_lane(str(getattr(unit, "source_kind", "") or ""))
+    _set_model_attr(
+        unit,
+        "metadata_json",
+        append_load_unit_event(
+            metadata=next_meta,
+            event_type="completed",
+            status="completed",
+            phase="completed",
+            source_lane=lane,
+            message="Load unit finished successfully.",
+            metrics=dict(metadata_patch or {}),
+            created_at=completed_at.isoformat(),
+        ),
+    )
     _set_model_attr(unit, "status", "completed")
     _set_model_attr(unit, "finished_at", completed_at)
     _set_model_attr(unit, "updated_at", completed_at)
@@ -132,8 +167,21 @@ def mark_ingestion_unit_failed(
         raise ValueError(f"ingestion unit not found: {ingestion_unit_id}")
     when = failed_at or datetime.now(UTC)
     next_meta = _dict_any(unit.metadata_json)
-    next_meta["error_message"] = error_message[:4000]
-    _set_model_attr(unit, "metadata_json", next_meta)
+    lane = resolve_source_lane(str(getattr(unit, "source_kind", "") or ""))
+    _set_model_attr(
+        unit,
+        "metadata_json",
+        append_load_unit_event(
+            metadata=next_meta,
+            event_type="failed",
+            status="failed",
+            phase="failed",
+            source_lane=lane,
+            message=error_message[:4000],
+            severity="error",
+            created_at=when.isoformat(),
+        ),
+    )
     _set_model_attr(unit, "status", "failed")
     _set_model_attr(unit, "finished_at", when)
     _set_model_attr(unit, "updated_at", when)

@@ -9,6 +9,10 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from backend.models.operational import SourceCheckpoint
+from backend.pipeline.load.loading_center_metadata import (
+    append_load_artifact,
+    resolve_source_lane,
+)
 
 
 def create_source_checkpoint(
@@ -37,6 +41,18 @@ def create_source_checkpoint(
     if file_size_bytes < 0:
         raise ValueError("file_size_bytes must be >= 0")
 
+    source_lane = resolve_source_lane(normalized_source_kind)
+    metadata_payload = append_load_artifact(
+        metadata=dict(checkpoint_meta or {}),
+        artifact_kind="source_checkpoint_payload",
+        artifact_ref=normalized_storage_uri,
+        artifact_hash_sha256=normalized_hash,
+        artifact_meta={
+            "source_lane": source_lane,
+            "dataset_type": normalized_dataset_type,
+            "file_size_bytes": file_size_bytes,
+        },
+    )
     checkpoint = SourceCheckpoint(
         source_kind=normalized_source_kind,
         dataset_type=normalized_dataset_type,
@@ -44,7 +60,7 @@ def create_source_checkpoint(
         storage_uri=normalized_storage_uri,
         payload_hash_sha256=normalized_hash,
         file_size_bytes=file_size_bytes,
-        checkpoint_meta=dict(checkpoint_meta or {}),
+        checkpoint_meta=metadata_payload,
         status="staged",
     )
     session.add(checkpoint)
