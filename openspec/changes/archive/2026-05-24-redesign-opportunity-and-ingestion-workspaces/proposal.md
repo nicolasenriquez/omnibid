@@ -98,6 +98,21 @@ Out of scope:
 - The Mercado Publico API contract must stay aligned with `docs/standards/mercado-publico-api-standard.md`.
 - UI tokens and layout must stay aligned with `client/src/styles/tokens.css`, `client/src/components/ui/`, and the shared design standards in `docs/standards/`.
 
+## Backend and Data Coverage
+
+- Already covered by the current schema and models:
+  - operational lineage: `source_files`, `source_checkpoints`, `pipeline_runs`, `pipeline_run_steps`, `ingestion_batches`, `data_quality_issues`, `dataset_summary_snapshots`
+  - raw and normalized evidence: `raw_*`, `normalized_*`, `silver_*`
+  - API lane and snapshots: `api_source_request`, `api_source_payload`, `mercado_publico_notice_snapshot`, `mercado_publico_notice_item_snapshot`
+  - ingestion queue and units: `pipeline_jobs`, `ingestion_units`
+- This is sufficient for the v1 surfaces described in this change: Opportunity Workspace, Ingestion Center, deterministic derivations, and read-only diagnostics.
+- Still future and intentionally excluded from v1:
+  - document registry, dossier packaging, bases, and anexos
+  - persistent follow-up, alert delivery, and notification semantics
+  - live worker/runtime visibility, replay, retry, reprocess, and scheduling controls
+  - trend series, day-window analytics beyond explicit contracts, and Gold predictive fields
+- The `data-availability-audit.md` remains the authoritative gate; any new row or field must be classified there before implementation.
+
 ## Impact
 
 - `client/app/licitaciones/`

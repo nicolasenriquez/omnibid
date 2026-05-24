@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from datetime import UTC, date, datetime
 import sys
+import traceback
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -190,6 +191,7 @@ def main() -> int:
                 session.commit()
             except Exception:
                 session.rollback()
+            traceback.print_exc()
             print(
                 "[mp-api-daily] "
                 f"target_date={target_date.isoformat()} status=failed error={str(exc)}"

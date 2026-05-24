@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
@@ -104,6 +104,37 @@ def test_select_detail_enrichment_candidates_prioritizes_open_notices_even_when_
     assert summary.notice_candidates == 2
     assert summary.detail_candidates == 1
     assert summary.selected_codes == ("OPEN-1",)
+
+
+def test_select_detail_enrichment_candidates_handles_mixed_datetime_awareness() -> None:
+    session = _QueuedSession(
+        [
+            _ScalarIterableResult(["A-1-LR26", "B-1-LR26"]),
+            _RowsResult(
+                [
+                    ("A-1-LR26", datetime(2026, 5, 10, 10, 0, 0, tzinfo=UTC)),
+                ]
+            ),
+            _RowsResult(
+                [
+                    ("A-1-LR26", datetime(2026, 5, 16, 10, 0, 0, tzinfo=UTC)),
+                    ("B-1-LR26", None),
+                ]
+            ),
+        ]
+    )
+
+    summary = bridge.select_detail_enrichment_candidates(
+        session,  # type: ignore[arg-type]
+        target_date=date(2026, 5, 11),
+        pipeline_run_id=uuid4(),
+        backfill_interval_days=7,
+        max_candidates=None,
+    )
+
+    assert summary.notice_candidates == 2
+    assert summary.detail_candidates == 2
+    assert summary.selected_codes == ("A-1-LR26", "B-1-LR26")
 
 
 def test_canonicalize_payloads_uses_detail_last_and_expected_conflict_keys(

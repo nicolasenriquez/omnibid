@@ -289,7 +289,7 @@ mp-api-sync-detail *args: db-up
 [group('04 Docker Ops')]
 [doc('Run Mercado Publico daily refresh: rolling sync plus Silver notice refresh')]
 mp-api-daily-refresh *args: db-up
-    {{DOCKER_COMPOSE}} run --rm --no-deps -e MERCADO_PUBLICO_API_ENABLED=true backend uv run --no-sync python scripts/run_mp_api_daily_pipeline.py {{args}}
+    {{DOCKER_COMPOSE}} run --build --rm --no-deps -e MERCADO_PUBLICO_API_ENABLED=true backend uv run --no-sync python scripts/run_mp_api_daily_pipeline.py {{args}}
 
 [group('04 Docker Ops')]
 [doc('Build and smoke-test the Supabase CLI container image')]

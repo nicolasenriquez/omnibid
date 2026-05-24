@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 import hashlib
 import json
 from typing import Any, cast
@@ -102,6 +102,14 @@ def _text_or_none(value: Any) -> str | None:
     if text == "":
         return None
     return text
+
+
+def _sort_datetime_value(value: datetime | None, *, missing: datetime) -> datetime:
+    if value is None:
+        return missing
+    if value.tzinfo is not None:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    return value
 
 
 def _is_missing_value(value: Any) -> bool:
@@ -379,8 +387,8 @@ def select_detail_enrichment_candidates(
     candidate_rows.sort(
         key=lambda item: (
             item[0],
-            item[1] or datetime.max,
-            item[2] or datetime.min,
+            _sort_datetime_value(item[1], missing=datetime.max),
+            _sort_datetime_value(item[2], missing=datetime.min),
             item[3],
         )
     )
@@ -442,7 +450,11 @@ def _select_scoped_payload_rows(
     scoped_rows: list[_ScopedPayloadRow] = []
     for payload_id, max_synced_at, mode_rank in sorted(
         payload_scope,
-        key=lambda item: (item[2], item[1] or datetime.min, str(item[0])),
+        key=lambda item: (
+            item[2],
+            _sort_datetime_value(item[1], missing=datetime.min),
+            str(item[0]),
+        ),
     ):
         payload_row = payload_by_id.get(payload_id)
         if payload_row is None:
